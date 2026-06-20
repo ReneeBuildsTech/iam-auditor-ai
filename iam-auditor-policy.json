@@ -35,15 +35,15 @@
       "Effect": "Allow",
       "Action": ["s3:PutObject", "s3:GetObject", "s3:ListBucket"],
       "Resource": [
-        "arn:aws:s3:::org-siem-logs-123456789012",
-        "arn:aws:s3:::org-siem-logs-123456789012/source=iam-auditor/*"
+        "arn:aws:s3:::org-siem-logs-YOUR_ACCOUNT_ID",
+        "arn:aws:s3:::org-siem-logs-YOUR_ACCOUNT_ID/source=iam-auditor/*"
       ]
     },
     {
       "Sid": "SNSPublishAlerts",
       "Effect": "Allow",
       "Action": ["sns:Publish"],
-      "Resource": "arn:aws:sns:us-east-1:123456789012:okta-siem-alerts"
+      "Resource": "arn:aws:sns:us-east-1:YOUR_ACCOUNT_ID:okta-siem-alerts"
     },
     {
       "Sid": "AthenaQueryAccess",
