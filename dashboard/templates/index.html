@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>IAM Auditor AI</title>
+  <style>
+    body { font-family: monospace; background: #0d1117; color: #c9d1d9; margin: 2rem; }
+    h1   { color: #58a6ff; }
+    button { background: #238636; color: #fff; border: none; padding: .5rem 1.2rem;
+             cursor: pointer; border-radius: 4px; font-size: 1rem; }
+    button:disabled { background: #444; cursor: not-allowed; }
+    #progress-bar-wrap { background: #21262d; border-radius: 4px; margin: 1rem 0; height: 18px; width: 60%; }
+    #progress-bar { background: #238636; height: 100%; border-radius: 4px; width: 0%; transition: width .3s; }
+    #status  { margin: .5rem 0; color: #8b949e; }
+    .card    { background: #161b22; border: 1px solid #30363d; border-radius: 6px;
+               padding: 1rem; margin: .75rem 0; }
+    .CRITICAL { border-left: 4px solid #f85149; }
+    .HIGH     { border-left: 4px solid #d29922; }
+    .MEDIUM   { border-left: 4px solid #58a6ff; }
+    .score   { float: right; font-size: 1.4rem; font-weight: bold; }
+    h3       { margin: 0 0 .5rem; color: #e3b341; }
+    summary  { cursor: pointer; color: #58a6ff; margin-top: .5rem; }
+    pre      { background: #0d1117; padding: .5rem; overflow-x: auto; font-size: .8rem; }
+    table    { width: 100%; border-collapse: collapse; margin-top: 1rem; font-size: .85rem; }
+    th, td   { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid #21262d; }
+    th       { color: #8b949e; }
+  </style>
+</head>
+<body>
+  <h1>🔍 IAM Auditor AI</h1>
+  <button id="scan-btn" onclick="startScan()">▶ Run New Scan</button>
+  <div id="progress-bar-wrap" style="display:none">
+    <div id="progress-bar"></div>
+  </div>
+  <div id="status"></div>
+  <div id="findings"></div>
+
+  <h2>Scan History</h2>
+  <table id="history-table">
+    <thead><tr><th>Job ID</th><th>Status</th><th>Progress</th><th>Started</th></tr></thead>
+    <tbody id="history-body"></tbody>
+  </table>
+
+<script>
+let pollInterval = null;
+
+function startScan() {
+  document.getElementById('scan-btn').disabled = true;
+  document.getElementById('findings').innerHTML = '';
+  document.getElementById('progress-bar-wrap').style.display = 'block';
+  document.getElementById('progress-bar').style.width = '0%';
+  document.getElementById('status').textContent = 'Starting scan...';
+
+  fetch('/api/scan', { method: 'POST' })
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('status').textContent = `Job ${data.job_id} running...`;
+      pollInterval = setInterval(() => pollStatus(data.job_id), 3000);
+    });
+}
+
+function pollStatus(jobId) {
+  fetch(`/api/scan/status/${jobId}`)
+    .then(r => r.json())
+    .then(data => {
+      const pct = data.total ? Math.round((data.progress / data.total) * 100) : 0;
+      document.getElementById('progress-bar').style.width = pct + '%';
+      document.getElementById('status').textContent =
+        `${data.status} — ${data.progress}/${data.total} policies analyzed`;
+
+      if (data.status === 'completed' || data.status === 'error') {
+        clearInterval(pollInterval);
+        document.getElementById('scan-btn').disabled = false;
+        renderFindings(data.findings);
+        loadHistory();
+      }
+    });
+}
+
+function renderFindings(findings) {
+  const el = document.getElementById('findings');
+  el.innerHTML = findings.map(f => `
+    <div class="card ${f.Severity || ''}">
+      <span class="score">${f.RiskScore}</span>
+      <h3>${f.PolicyName}</h3>
+      <strong>Severity:</strong> ${f.Severity || 'N/A'}<br>
+      <strong>Findings:</strong> ${(f.Findings||[]).map(x=>x.id||x).join(', ')}<br>
+      <strong>AI Summary:</strong> ${f.AI_Summary || 'N/A'}
+      <details><summary>Attack Scenario</summary><pre>${f.AI_Attack || 'N/A'}</pre></details>
+      <details><summary>Remediation Steps</summary><pre>${JSON.stringify(f.AI_Remediation,null,2)}</pre></details>
+      <details><summary>Compliance Controls</summary><pre>${JSON.stringify(f.AI_Compliance,null,2)}</pre></details>
+    </div>`).join('');
+}
+
+function loadHistory() {
+  fetch('/api/history')
+    .then(r => r.json())
+    .then(jobs => {
+      document.getElementById('history-body').innerHTML = jobs.map(j => `
+        <tr>
+          <td>${j.job_id}</td>
+          <td>${j.status}</td>
+          <td>${j.progress}/${j.total}</td>
+          <td>${j.created_at}</td>
+        </tr>`).join('');
+    });
+}
+
+loadHistory();
+</script>
+</body>
+</html>

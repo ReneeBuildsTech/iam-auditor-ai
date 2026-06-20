@@ -1,0 +1,82 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "IAMReadAccess",
+      "Effect": "Allow",
+      "Action": [
+        "iam:ListUsers", "iam:ListRoles", "iam:ListGroups", "iam:ListPolicies",
+        "iam:ListAttachedUserPolicies", "iam:ListAttachedRolePolicies",
+        "iam:ListAttachedGroupPolicies", "iam:ListUserPolicies",
+        "iam:ListRolePolicies", "iam:GetPolicy", "iam:GetPolicyVersion",
+        "iam:GetUserPolicy", "iam:GetRolePolicy",
+        "iam:GetAccountAuthorizationDetails",
+        "iam:GenerateCredentialReport", "iam:GetCredentialReport"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "BedrockInvokeWithGuardrail",
+      "Effect": "Allow",
+      "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": { "bedrock:GuardrailIdentifier": "YOUR_GUARDRAIL_ID" }
+      }
+    },
+    {
+      "Sid": "BedrockGuardrailManage",
+      "Effect": "Allow",
+      "Action": ["bedrock:ApplyGuardrail", "bedrock:GetGuardrail", "bedrock:ListGuardrails"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "S3DataLakeWrite",
+      "Effect": "Allow",
+      "Action": ["s3:PutObject", "s3:GetObject", "s3:ListBucket"],
+      "Resource": [
+        "arn:aws:s3:::org-siem-logs-123456789012",
+        "arn:aws:s3:::org-siem-logs-123456789012/source=iam-auditor/*"
+      ]
+    },
+    {
+      "Sid": "SNSPublishAlerts",
+      "Effect": "Allow",
+      "Action": ["sns:Publish"],
+      "Resource": "arn:aws:sns:us-east-1:123456789012:okta-siem-alerts"
+    },
+    {
+      "Sid": "AthenaQueryAccess",
+      "Effect": "Allow",
+      "Action": [
+        "athena:StartQueryExecution",
+        "athena:GetQueryExecution",
+        "athena:GetQueryResults",
+        "athena:ListWorkGroups"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "GlueReadAccess",
+      "Effect": "Allow",
+      "Action": [
+        "glue:GetDatabase", "glue:GetTable", "glue:GetTables",
+        "glue:GetPartitions", "glue:CreateTable", "glue:UpdateTable"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "QuickSightDatasetAccess",
+      "Effect": "Allow",
+      "Action": [
+        "quicksight:CreateDataSet", "quicksight:UpdateDataSet",
+        "quicksight:DescribeDataSet", "quicksight:ListDataSets",
+        "quicksight:CreateAnalysis", "quicksight:DescribeAnalysis",
+        "quicksight:CreateDashboard", "quicksight:UpdateDashboard",
+        "quicksight:DescribeDashboard", "quicksight:ListDashboards",
+        "quicksight:PassDataSet"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
