@@ -7,6 +7,14 @@ This project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Architecture diagram (`iam_auditor_ai_architecture.png`) added to repo root and referenced in README.md
+
+### Documentation
+- Scrubbed account ID and guardrail ID from `iam-auditor-policy.json` — replaced with placeholder values
+
+
+
 ---
 
 ## [1.0.0] - 2026-06-20
