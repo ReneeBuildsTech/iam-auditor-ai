@@ -23,6 +23,9 @@ IAM Auditor AI is a local-first security tool that scans AWS IAM policies, score
 
 ## Operational Architecture
 
+![Architecture](iam_auditor_ai_architecture.png)
+
+
 ```
 ┌─────────────────────────────────────────────────────────────────────┐
 │                     Local Audit Engine                              │
