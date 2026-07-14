@@ -31,11 +31,11 @@ IAM Auditor AI is a local-first security tool that scans AWS IAM policies, score
 │                     Local Audit Engine                              │
 │                  RHEL 10 VM · Python 3.12                           │
 │                                                                     │
-│  scanner.py ──► risk_scorer.py ──► bedrock_explainer.py            │
+│  scanner.py ──► risk_scorer.py ──► bedrock_explainer.py             │
 │                                           │                         │
-│                              remediator.py ──► reporter.py         │
+│                              remediator.py ──► reporter.py          │
 │                                                      │              │
-│  cron_runner.py (every 6h) ─────────────────────────┘              │
+│  cron_runner.py (every 6h) ─────────────────────────┘               │
 └─────────────────────────────────┬───────────────────────────────────┘
                                   │
               ┌───────────────────┼───────────────────────┐
@@ -50,9 +50,9 @@ IAM Auditor AI is a local-first security tool that scans AWS IAM policies, score
 
 ┌─────────────────────────────────────────────────────────────────────┐
 │                  Flask Control Plane                                │
-│         http://<your-host-ip>:5000                                   │
-│  app.py (async REST API) ──► jobs.db (SQLite job state)            │
-│  Browser dashboard — progress bar · findings cards · scan history  │
+│         http://<your-host-ip>:5000                                  │
+│  app.py (async REST API) ──► jobs.db (SQLite job state)             │
+│  Browser dashboard — progress bar · findings cards · scan history   │
 └─────────────────────────────────────────────────────────────────────┘
 
 Cross-project: iam_audit_logs ◄──── shared P3 data lake ────► okta_siem_logs
