@@ -18,3 +18,11 @@ __pycache__/
 *.tfstate
 *.tfvars
 .terraform/
+backend.hcl
+*.tfstate
+*.tfstate.backup
+.terraform/
+backend.hcl
+*.tfstate
+*.tfstate.backup
+.terraform/
