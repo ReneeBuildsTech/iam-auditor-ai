@@ -26,3 +26,4 @@ backend.hcl
 *.tfstate
 *.tfstate.backup
 .terraform/
+scan_*.json

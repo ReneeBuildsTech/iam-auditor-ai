@@ -2,9 +2,10 @@ import boto3
 import json
 import os
 from datetime import datetime, timezone
+from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv('/home/user/iam-auditor-ai/.env')
+load_dotenv(Path(__file__).resolve().parent.parent / '.env')
 
 
 def _timestamp():
@@ -67,9 +68,9 @@ def publish_critical_alerts(findings: list) -> None:
             f"=== IAM AUDIT ALERT: CRITICAL FINDING ===\n"
             f"Policy: {finding['PolicyName']}\n"
             f"Risk Score: {finding['RiskScore']}\n"
-            f"AI Summary: {finding.get('AI_Summary', 'N/A')}\n"
-            f"Attack Scenario: {finding.get('AI_Attack', 'N/A')}\n"
-            f"Remediation: {json.dumps(finding.get('AI_Remediation', []), indent=2)}\n"
+            f"AI Summary: {finding.get('ai_summary', 'N/A')}\n"
+            f"Attack Scenario: {finding.get('ai_attack', 'N/A')}\n"
+            f"Remediation: {json.dumps(finding.get('ai_remediation', []), indent=2)}\n"
         )
         sns.publish(
             TopicArn = sns_arn,

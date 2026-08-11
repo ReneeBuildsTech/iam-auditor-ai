@@ -1,0 +1,142 @@
+{
+  "policies": [
+    {
+      "PolicyName": "MockFullAdminPolicy",
+      "PolicyArn": "arn:aws:iam::123456789012:policy/MockFullAdminPolicy",
+      "Document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "FullAdmin",
+            "Effect": "Allow",
+            "Action": "*",
+            "Resource": "*"
+          }
+        ]
+      },
+      "CreateDate": "2026-08-11T00:39:05.793231+00:00"
+    },
+    {
+      "PolicyName": "MockWildcardResourcePolicy",
+      "PolicyArn": "arn:aws:iam::123456789012:policy/MockWildcardResourcePolicy",
+      "Document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "S3Broad",
+            "Effect": "Allow",
+            "Action": [
+              "s3:GetObject",
+              "s3:PutObject"
+            ],
+            "Resource": "*"
+          }
+        ]
+      },
+      "CreateDate": "2026-08-11T00:39:05.793253+00:00"
+    },
+    {
+      "PolicyName": "MockPrivilegeEscalationPolicy",
+      "PolicyArn": "arn:aws:iam::123456789012:policy/MockPrivilegeEscalationPolicy",
+      "Document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "EscalationPath",
+            "Effect": "Allow",
+            "Action": [
+              "iam:PassRole",
+              "iam:CreateRole",
+              "iam:AttachRolePolicy"
+            ],
+            "Resource": "*"
+          }
+        ]
+      },
+      "CreateDate": "2026-08-11T00:39:05.793259+00:00"
+    },
+    {
+      "PolicyName": "MockMissingMfaPolicy",
+      "PolicyArn": "arn:aws:iam::123456789012:policy/MockMissingMfaPolicy",
+      "Document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "SensitiveNoMfa",
+            "Effect": "Allow",
+            "Action": [
+              "iam:CreateUser",
+              "iam:AttachRolePolicy"
+            ],
+            "Resource": "*"
+          }
+        ]
+      },
+      "CreateDate": "2026-08-11T00:39:05.793262+00:00"
+    },
+    {
+      "PolicyName": "MockNotActionPolicy",
+      "PolicyArn": "arn:aws:iam::123456789012:policy/MockNotActionPolicy",
+      "Document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "NotActionAllow",
+            "Effect": "Allow",
+            "NotAction": [
+              "iam:DeleteUser"
+            ],
+            "Resource": "*"
+          }
+        ]
+      },
+      "CreateDate": "2026-08-11T00:39:05.793264+00:00"
+    },
+    {
+      "PolicyName": "MockCleanScopedPolicy",
+      "PolicyArn": "arn:aws:iam::123456789012:policy/MockCleanScopedPolicy",
+      "Document": {
+        "Version": "2012-10-17",
+        "Statement": [
+          {
+            "Sid": "ScopedReadOnly",
+            "Effect": "Allow",
+            "Action": [
+              "s3:GetObject"
+            ],
+            "Resource": "arn:aws:s3:::example-bucket/*",
+            "Condition": {
+              "Bool": {
+                "aws:MultiFactorAuthPresent": "true"
+              }
+            }
+          }
+        ]
+      },
+      "CreateDate": "2026-08-11T00:39:05.793276+00:00"
+    }
+  ],
+  "credentials": [
+    {
+      "user": "mock-svc-account",
+      "arn": "arn:aws:iam::123456789012:user/mock-svc-account",
+      "password_enabled": "false",
+      "access_key_1_active": "true",
+      "access_key_1_last_used_date": "2025-01-01T00:00:00+00:00"
+    },
+    {
+      "user": "mock-unused-key-account",
+      "arn": "arn:aws:iam::123456789012:user/mock-unused-key-account",
+      "password_enabled": "false",
+      "access_key_1_active": "true",
+      "access_key_1_last_used_date": "N/A"
+    },
+    {
+      "user": "mock-active-account",
+      "arn": "arn:aws:iam::123456789012:user/mock-active-account",
+      "password_enabled": "true",
+      "access_key_1_active": "false"
+    }
+  ],
+  "scan_time": "2026-08-11T00:39:05.793281+00:00"
+}

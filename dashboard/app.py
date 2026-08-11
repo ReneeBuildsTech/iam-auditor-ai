@@ -37,10 +37,10 @@ def _save_finding(job_id: str, policy: dict):
             policy.get('RiskScore'),
             policy.get('Severity'),
             json.dumps(policy.get('Findings', []), default=str),
-            policy.get('AI_Summary'),
-            policy.get('AI_Attack'),
-            json.dumps(policy.get('AI_Remediation', []), default=str),
-            json.dumps(policy.get('AI_Compliance', []), default=str),
+            policy.get('ai_summary'),
+            policy.get('ai_attack'),
+            json.dumps(policy.get('ai_remediation', []), default=str),
+            json.dumps(policy.get('ai_compliance', []), default=str),
         ))
         conn.commit()
 

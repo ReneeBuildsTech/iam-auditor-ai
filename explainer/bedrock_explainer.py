@@ -2,9 +2,10 @@ import boto3
 import json
 import os
 import re
+from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv('/home/user/iam-auditor-ai/.env')
+load_dotenv(Path(__file__).resolve().parent.parent / '.env')
 
 SYSTEM_PROMPT = """You are a senior AWS security engineer reviewing IAM policy findings.
 You must respond ONLY with a valid JSON object — no preamble, no markdown, no explanation outside the JSON.
@@ -53,14 +54,27 @@ Analyze these findings and respond with the JSON schema specified."""
         "messages": [{"role": "user", "content": user_prompt}]
     })
 
-    response = client.invoke_model(
-        modelId=os.getenv('BEDROCK_MODEL_ID', 'us.anthropic.claude-sonnet-4-6'),
-        body=body,
-        contentType='application/json',
-        accept='application/json'
-    )
+    invoke_kwargs = {
+        "modelId": os.getenv('BEDROCK_MODEL_ID', 'us.anthropic.claude-sonnet-4-6'),
+        "body": body,
+        "contentType": 'application/json',
+        "accept": 'application/json',
+    }
+    guardrail_id = os.getenv('GUARDRAIL_ID')
+    if guardrail_id and guardrail_id != 'YOUR_GUARDRAIL_ID':
+        invoke_kwargs["guardrailIdentifier"] = guardrail_id
+        invoke_kwargs["guardrailVersion"] = os.getenv('GUARDRAIL_VERSION', 'DRAFT')
 
-    raw  = json.loads(response['body'].read())
+    response = client.invoke_model(**invoke_kwargs)
+
+    raw = json.loads(response['body'].read())
+    if raw.get('amazon-bedrock-guardrailAction') == 'INTERVENED':
+        scored_policy['ai_summary'] = 'Bedrock Guardrail intervened on this response — see AWS console for details.'
+        scored_policy['ai_attack'] = ''
+        scored_policy['ai_remediation'] = []
+        scored_policy['ai_compliance'] = []
+        return scored_policy
+
     text = ''
     for block in raw.get('content', []):
         if block.get('type') == 'text':
