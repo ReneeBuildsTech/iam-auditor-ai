@@ -1,0 +1,85 @@
+# iam-auditor-ai (P4)
+
+## Project overview
+AI-augmented AWS IAM policy auditor. Scans customer-managed IAM policies
+and the account's credential report, scores findings against a fixed risk
+rule set (`scorer/risk_scorer.py`), uses Amazon Bedrock to generate a
+plain-English risk summary/attack scenario/remediation steps per finding
+(`explainer/bedrock_explainer.py`), produces a suggested least-privilege
+replacement policy document (`remediator/remediator.py` — text-generation
+only, never applies anything to real AWS), and ships a report locally,
+to S3, and via SNS for critical findings (`reporter/reporter.py`).
+
+## History note
+This repo's build history is not one continuous record — it spans
+multiple separate chat sessions, and no single session has the complete
+picture. Concretely hit this friction during the ITDR Wave Sub-wave 1
+investigation: confirming why `cron_runner.py`'s crontab entry is
+currently commented out required information from outside this session
+(see `ITDR_WAVE_BUILD_LOG.md`'s cron history entry, which explicitly
+separates confirmed facts from "not yet found — search limitation, not
+confirmed absence"). Don't assume a fresh session's own investigation is
+exhaustive; check `ITDR_WAVE_BUILD_LOG.md` and this repo's other docs
+before concluding something never happened.
+
+## Build & verify commands
+- Real run: `source venv/bin/activate && python scheduler/cron_runner.py`
+  (live AWS IAM read + live Bedrock calls + conditional S3/SNS — see
+  reporter.py for what's gated behind real env var config)
+- Mock run: `python scheduler/cron_runner.py --mock` (no AWS IAM
+  credentials required; Bedrock/S3/SNS credentials still used)
+- Tests: `source venv/bin/activate && python -m pytest tests/ -q`
+- Kubernetes: `kubectl apply -f k8s/` — confirm live state with
+  `kubectl get` after every apply, don't assume success from a clean exit
+  code
+- Ansible: `ansible-playbook -i ansible/inventory/hosts.ini ansible/playbooks/provision_iam_auditor_observability.yml -e "grafana_admin_password=..."`
+  — idempotent, confirm with a second run reporting `changed=0`
+
+## Verification standard (non-negotiable)
+- Nothing is marked "done," "complete," or "verified" without live,
+  reproducible command output backing the claim
+- Don't summarize a result as successful based on an assumed state — show
+  the actual `kubectl get`, `curl`, log line, or metric that proves it
+- If a claim can't be verified live, say so explicitly rather than
+  presenting it as confirmed
+
+## Current initiative: ITDR Wave
+Platform-wide Observability & Response enhancement spanning this repo and
+`multicloud-identity-governance` (MIG). Full scope tracked outside this
+repo; ask before assuming scope — do not invent scope items.
+
+Branch: `feature/observability-hardening`
+
+Sub-wave sequence (do not jump ahead — confirm current sub-wave before
+starting work):
+1. Foundation — Grafana/Prometheus, Ansible-as-code provisioning,
+   NetworkPolicy, ServiceAccount/RBAC audit
+2. Detection & findings — 4th Azure-RBAC finding type, detection-latency
+   metric, tested FP/FN note, JIT/time-bound access
+3. Cross-project layer — correlation dashboard, session/token risk signal,
+   Alertmanager routing consistency (spans both repos)
+4. NHI governance — entitlement engine extended to service
+   accounts/workload identities
+5. Docs/ADRs — observability ADR, Verification Methodology ADR
+
+## Conventions (match existing portfolio pattern)
+- Plain Prometheus rule files, not Operator/CRDs
+- NetworkPolicy scoped to named pods only, never namespace-wide
+- Postgres/other stateful services pinned by version tag, not `latest`
+  or digest
+- Every wave gets a `WAVE_BUILD_LOG.md` (this one: `ITDR_WAVE_BUILD_LOG.md`)
+  documenting real findings, bugs, and root causes — don't smooth over
+  friction in the summary
+
+## Finding vocabulary (do not assume this mirrors MIG's)
+Two `FindingType`s: `policy` and `credential`. Rule IDs:
+`WILDCARD_ACTION`, `WILDCARD_RESOURCE`, `PRIVILEGE_ESCALATION_PATH`,
+`MISSING_MFA_CONDITION`, `NOT_ACTION_ALLOW` (policy-side);
+`CREDENTIALS_NEVER_USED`, `CREDENTIALS_UNUSED_90_DAYS` (credential-side).
+Each carries a `severity` (CRITICAL/HIGH/MEDIUM) and numeric `score`,
+summed per scanned item into `RiskScore` + a banded `Severity`
+(LOW/MEDIUM/HIGH/CRITICAL, `scorer/risk_scorer.py::_severity_band`).
+
+## Related repos
+- `multicloud-identity-governance` (MIG) — paired repo for ITDR Wave
+  cross-project work
