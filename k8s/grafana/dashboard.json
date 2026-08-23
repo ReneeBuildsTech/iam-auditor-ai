@@ -1,0 +1,151 @@
+{
+  "title": "iam-auditor-ai - Scan Observability",
+  "uid": "iam-auditor-observability",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "time": { "from": "now-7d", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Time Since Last Successful Scan",
+      "description": "time() - iam_auditor_scan_last_success_timestamp_seconds. Primary staleness signal, deliberately not a Counter's rate()/increase() - every metric here arrives via Pushgateway from a fresh host-side process each run (scheduler/cron_runner.py, see scripts/metrics.py), and push_to_gateway() replaces the job's metric group wholesale rather than accumulating. A Gauge read directly is unaffected by that. NOTE: cron_runner.py's crontab trigger is currently commented out (see ITDR_WAVE_BUILD_LOG.md) - this panel will show a permanently growing value until that's re-enabled or a run is triggered manually.",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "time() - iam_auditor_scan_last_success_timestamp_seconds"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 43200 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 2,
+      "title": "Critical Alerts Published (most recent run)",
+      "description": "iam_auditor_critical_alerts_published_total - only the success side is tracked. reporter.py::publish_critical_alerts() has no try/except around sns.publish() (unlike MIG's alerting.py), so a real failure crashes the whole run before it could be recorded as a distinguishable metric here - it shows up as an overall failed scan run instead (see IAMAuditorScanFailing). Per-run snapshot (Pushgateway replace semantics), not a lifetime count.",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "iam_auditor_critical_alerts_published_total"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {}
+      }
+    },
+    {
+      "id": 3,
+      "title": "Pushgateway Scrape Target Health",
+      "description": "Prometheus's own up{} metric for the iam_auditor_pushgateway scrape job - genuine Prometheus-native health, not something pushed.",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "up{job=\"iam_auditor_pushgateway\"}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "red", "value": null },
+              { "color": "green", "value": 1 }
+            ]
+          },
+          "mappings": [
+            { "type": "value", "options": { "0": { "text": "DOWN" }, "1": { "text": "UP" } } }
+          ]
+        }
+      }
+    },
+    {
+      "id": 4,
+      "title": "Scan Run Duration (p95, per run)",
+      "description": "histogram_quantile over the raw (non-rate) iam_auditor_scan_duration_seconds_bucket. Deliberately not wrapped in rate() - each push is one run's single observation, so this renders as a step function that changes value once per run and stays flat between runs.",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum(iam_auditor_scan_duration_seconds_bucket) by (le))",
+          "legendFormat": "p95 duration"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 5,
+      "title": "Flagged Items by Type + Severity (most recent run)",
+      "description": "iam_auditor_flagged_items_total{finding_type, severity} - one increment per scored policy/credential this run flagged (scorer/risk_scorer.py's FindingType is 'policy' or 'credential', Severity is the RiskScore band). Per-run snapshot, not a running total.",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "iam_auditor_flagged_items_total",
+          "legendFormat": "{{finding_type}} / {{severity}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "custom": { "drawStyle": "bars" } } }
+    },
+    {
+      "id": 6,
+      "title": "Rule Occurrences by Rule ID (most recent run)",
+      "description": "iam_auditor_rule_occurrences_total{rule_id} - counts individual rule hits across all scored items (WILDCARD_ACTION, WILDCARD_RESOURCE, PRIVILEGE_ESCALATION_PATH, MISSING_MFA_CONDITION, NOT_ACTION_ALLOW, CREDENTIALS_NEVER_USED, CREDENTIALS_UNUSED_90_DAYS - scorer/risk_scorer.py's real vocabulary, not MIG's). One scored item can trigger multiple rules.",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "iam_auditor_rule_occurrences_total",
+          "legendFormat": "{{rule_id}}"
+        }
+      ],
+      "fieldConfig": { "defaults": { "custom": { "drawStyle": "bars", "stacking": { "mode": "normal" } } } }
+    },
+    {
+      "id": 7,
+      "title": "Scan Run Outcome (most recent run)",
+      "description": "iam_auditor_scan_runs_total{status} - whichever status label this run's process incremented (success or failure; the other label is simply absent from that push, not zero, since a fresh process only ever touches one of the two).",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "iam_auditor_scan_runs_total",
+          "legendFormat": "{{status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": { "custom": { "drawStyle": "bars" } },
+        "overrides": [
+          { "matcher": { "id": "byName", "options": "success" }, "properties": [{ "id": "color", "value": { "fixedColor": "green", "mode": "fixed" } }] },
+          { "matcher": { "id": "byName", "options": "failure" }, "properties": [{ "id": "color", "value": { "fixedColor": "red", "mode": "fixed" } }] }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+# Default-deny scoped to this one pod (app: pushgateway). Egress: [] — a
+# Pushgateway never initiates outbound connections and never resolves a
+# hostname, same reasoning as MIG's identical policy.
+#
+# Ingress source for the host-triggered push path is 10.42.0.1, the cni0
+# bridge gateway address — re-verified live for this namespace via
+# `tcpdump -i any -n "port 9091 or port 30092"` while curl-POSTing to
+# http://DENYLIST_ENTRY_24:30092/..., not assumed identical to MIG's finding
+# just because it's the same node/CNI. Same result: SNAT'd to 10.42.0.1
+# regardless of which host-side address was used to reach the NodePort —
+# the kube-proxy hairpin-NAT behavior documented in MIG's identical
+# policy applies here too, confirmed rather than inferred.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: pushgateway-netpol
+  namespace: iam-auditor
+spec:
+  podSelector:
+    matchLabels:
+      app: pushgateway
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 10.42.0.1/32
+        - podSelector:
+            matchLabels:
+              app: prometheus
+      ports:
+        - port: 9091
+          protocol: TCP
+  egress: []

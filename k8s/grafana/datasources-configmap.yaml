@@ -1,0 +1,18 @@
+# Plain ConfigMap, not a Secret — one datasource (Prometheus, plain HTTP,
+# cluster-internal, no credentials at all), same reasoning as MIG's
+# grafana/datasources-configmap.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-datasources
+  namespace: iam-auditor
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        type: prometheus
+        access: proxy
+        url: http://prometheus.iam-auditor.svc.cluster.local:9090
+        isDefault: true
+        uid: prometheus

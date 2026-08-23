@@ -1,0 +1,72 @@
+# Plain Prometheus rule-file format, not Operator/CRDs — matches this
+# portfolio's established convention.
+#
+# Every expression below is a direct/instantaneous read, not rate()/
+# increase() over time — same reasoning as MIG's identical rules file:
+# every metric here arrives via Pushgateway from a fresh host-side Python
+# process (scheduler/cron_runner.py — see scripts/metrics.py), and
+# push_to_gateway() REPLACES that job's metric group wholesale on each
+# push rather than accumulating. Each push is a complete, self-contained
+# snapshot of that run's outcome, not a delta to accumulate.
+#
+# No `alerting: alertmanagers:` block is configured in
+# prometheus/configmap.yaml this sub-wave — Alertmanager routing (Sub-wave
+# 3 per CLAUDE.md) is out of scope here. Firing/pending state is visible
+# via Prometheus's own /alerts API.
+#
+# Operational caveat, stated plainly: cron_runner.py's crontab trigger is
+# currently commented out (see ITDR_WAVE_BUILD_LOG.md) — the
+# IAMAuditorScanStale rule below will be permanently firing until that's
+# re-enabled or the run is triggered some other way. Left in place anyway
+# (rather than omitted) because it's still the correct rule for when a
+# real trigger exists again, and a permanently-pending alert here is
+# itself an honest reflection of the real current state, not a false
+# positive to hide.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-rules
+  namespace: iam-auditor
+data:
+  iam-auditor-alerts.yml: |
+    groups:
+      - name: iam-auditor-alerts
+        rules:
+          - alert: IAMAuditorScanStale
+            # Historical crontab cadence was every 6h (0 */6 * * *,
+            # currently commented out — see ITDR_WAVE_BUILD_LOG.md).
+            # 43200s is 2x that cadence.
+            expr: time() - iam_auditor_scan_last_success_timestamp_seconds > 43200
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: "iam-auditor-ai scan has not succeeded recently"
+              description: "No successful cron_runner.py run recorded in over 12h."
+
+          - alert: IAMAuditorScanFailing
+            expr: iam_auditor_scan_runs_total{status="failure"} == 1
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: "iam-auditor-ai's most recent scan run failed"
+              description: "The last cron_runner.py run pushed status=\"failure\" — see logs/cron.log for the run that produced this."
+
+          # No IAMAuditorCriticalAlertPublishFailed rule — deliberately.
+          # reporter.py::publish_critical_alerts() has no try/except around
+          # sns.publish(), so a real failure there crashes the whole run
+          # before any per-alert metric could be recorded (see
+          # metrics/metrics.py's comment on CRITICAL_ALERTS_PUBLISHED and
+          # ITDR_WAVE_BUILD_LOG.md). That failure mode is already covered by
+          # IAMAuditorScanFailing above — a dedicated rule here would alert
+          # on a metric that structurally can never be incremented.
+
+          - alert: IAMAuditorPushgatewayTargetDown
+            expr: up{job="iam_auditor_pushgateway"} == 0
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Prometheus cannot scrape the iam-auditor Pushgateway"
+              description: "The pushgateway target in the iam-auditor namespace has been unreachable for 5m — host-side metric pushes have nowhere to land."

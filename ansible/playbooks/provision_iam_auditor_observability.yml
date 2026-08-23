@@ -1,0 +1,119 @@
+---
+# ITDR Wave, Sub-wave 1 (Foundation): provisions the iam-auditor
+# namespace's Grafana + Prometheus stack via the kubernetes.core.k8s
+# module, not manual `kubectl apply` / `kubectl create configmap
+# --from-file` / ConfigMap edits - same objective as MIG's identical
+# playbook (see CLAUDE.md).
+#
+# Idempotent: kubernetes.core.k8s diffs the live object against the
+# supplied definition and only changes what differs - a second run
+# against unchanged manifests reports changed=0 for every task. Verified
+# live, not assumed (see ITDR_WAVE_BUILD_LOG.md).
+#
+# ansible_python_interpreter=/usr/bin/python3 is pinned in
+# ansible/inventory/hosts.ini, not left to auto-discovery - MIG's build
+# hit a real failure here when the invoking shell had its own venv
+# active (no `kubernetes` Python client installed there), pinned upfront
+# this time rather than rediscovering the same issue.
+- name: iam-auditor-ai Observability Foundation Provisioning
+  hosts: iam_auditor_targets
+  gather_facts: false
+  vars:
+    project_dir: "{{ lookup('env', 'HOME') }}/iam-auditor-ai"
+
+  tasks:
+    - name: Require grafana_admin_password to be supplied explicitly
+      ansible.builtin.assert:
+        that:
+          - grafana_admin_password is defined
+          - grafana_admin_password | length > 0
+        fail_msg: >-
+          grafana_admin_password is required (e.g. `-e grafana_admin_password=...`).
+          Not defaulted to anything - real credentials never committed and
+          never silently generated, matching MIG's identical Grafana
+          Secret pattern.
+
+    - name: Apply iam-auditor namespace
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ project_dir }}/k8s/00-namespace.yaml"
+
+    - name: Create Grafana admin credentials Secret
+      kubernetes.core.k8s:
+        state: present
+        definition:
+          apiVersion: v1
+          kind: Secret
+          metadata:
+            name: iam-auditor-grafana-admin
+            namespace: iam-auditor
+          type: Opaque
+          stringData:
+            GRAFANA_ADMIN_PASSWORD: "{{ grafana_admin_password }}"
+      no_log: true
+
+    - name: Apply Prometheus scrape config
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ project_dir }}/k8s/prometheus/configmap.yaml"
+
+    - name: Apply Prometheus alerting rules (plain rule files, as code)
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ project_dir }}/k8s/prometheus/rules-configmap.yaml"
+
+    - name: Apply Prometheus PVC + Deployment + Service
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ project_dir }}/k8s/prometheus/deployment.yaml"
+
+    - name: Apply Pushgateway Deployment + NodePort Service
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ project_dir }}/k8s/pushgateway/deployment.yaml"
+
+    - name: Apply Grafana datasources ConfigMap
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ project_dir }}/k8s/grafana/datasources-configmap.yaml"
+
+    - name: Apply Grafana dashboard provider ConfigMap
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ project_dir }}/k8s/grafana/dashboard-provider-configmap.yaml"
+
+    - name: Provision Grafana dashboard ConfigMap from dashboard.json
+      # Replaces a manual `kubectl create configmap grafana-dashboards
+      # --from-file=...` step with an idempotent, as-code equivalent -
+      # lookup('file', ...) reads the committed dashboard.json at apply
+      # time, same pattern as MIG's identical task.
+      kubernetes.core.k8s:
+        state: present
+        definition:
+          apiVersion: v1
+          kind: ConfigMap
+          metadata:
+            name: grafana-dashboards
+            namespace: iam-auditor
+          data:
+            dashboard.json: "{{ lookup('file', project_dir + '/k8s/grafana/dashboard.json') }}"
+
+    - name: Apply Grafana PVC + Deployment + Service
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ project_dir }}/k8s/grafana/deployment.yaml"
+
+    - name: Apply Prometheus NetworkPolicy
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ project_dir }}/k8s/prometheus/network-policy.yaml"
+
+    - name: Apply Grafana NetworkPolicy
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ project_dir }}/k8s/grafana/network-policy.yaml"
+
+    - name: Apply Pushgateway NetworkPolicy
+      kubernetes.core.k8s:
+        state: present
+        src: "{{ project_dir }}/k8s/pushgateway/network-policy.yaml"
