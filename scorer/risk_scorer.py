@@ -1,4 +1,7 @@
+import logging
 from datetime import datetime, timezone
+
+log = logging.getLogger(__name__)
 
 
 RISK_RULES = [
@@ -271,6 +274,32 @@ ESCALATION_CREATE = {
 }
 
 
+def _resource_has_broad_wildcard(resource: list) -> bool:
+    """
+    True if any resource ARN's identifier segment (everything before the
+    first '/') contains a wildcard character.
+
+    Fixes a real gap (ITDR Wave Sub-wave 2 FP/FN testing): the previous
+    check was `'*' in resource`, exact list-element membership — it only
+    matched a resource entry that was the bare string '*', so
+    'arn:aws:s3:::company-data-*/*' (a prefix-wildcarded bucket name,
+    matching an open-ended set of buckets) silently passed as clean.
+
+    Deliberately does NOT flag a wildcard confined to the trailing path/
+    object-key segment of an otherwise fully-named resource —
+    'arn:aws:s3:::example-bucket/*' (all objects in one specific, named
+    bucket) is a common, narrow, legitimate pattern and must stay
+    unflagged; splitting on the first '/' is what keeps that case clean
+    while still catching a wildcard in the bucket-name/resource-id
+    segment itself.
+    """
+    for r in resource:
+        identifier_segment = r.split('/', 1)[0]
+        if '*' in identifier_segment or '?' in identifier_segment:
+            return True
+    return False
+
+
 def _has_privilege_escalation(actions):
     actions_set = set(a.lower() for a in actions)
     has_passrole = 'iam:passrole' in actions_set or '*' in actions_set
@@ -301,7 +330,7 @@ def score_policy(policy):
         if '*' in actions:
             findings.append({**RISK_RULES[0], 'statement': stmt})
 
-        elif '*' in resource and '*' not in actions:
+        elif _resource_has_broad_wildcard(resource) and '*' not in actions:
             findings.append({**RISK_RULES[1], 'statement': stmt})
 
         if _has_privilege_escalation(actions):
@@ -373,6 +402,19 @@ def score_credentials(credentials: list) -> list:
             try:
                 last_used_dt = datetime.fromisoformat(last_used.replace('Z', '+00:00'))
             except (ValueError, TypeError):
+                # Fixes a real gap (ITDR Wave Sub-wave 2 FP/FN testing): an
+                # unparseable last_used_date on an ACTIVE key was silently
+                # skipped entirely — no finding, no log line, nothing. An
+                # active key with an unparseable usage date is an unknown
+                # state worth surfacing, not silence. Logs rather than
+                # inventing a new finding type/severity for what may just
+                # be a rare credential-report data-quality anomaly — a
+                # deliberately minimal fix, not new scoring semantics.
+                log.warning(
+                    f"Unparseable access_key_{key_num}_last_used_date "
+                    f"{last_used!r} for user {username} — cannot evaluate "
+                    f"staleness for this key"
+                )
                 continue
 
             days_unused = (now - last_used_dt).days

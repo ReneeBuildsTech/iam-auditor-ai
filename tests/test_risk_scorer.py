@@ -99,6 +99,10 @@ def test_deny_effect_statements_not_scored():
 
 
 def test_clean_scoped_policy_produces_no_findings():
+    # Also the regression guard for the ITDR Wave Sub-wave 2 FP/FN fix
+    # below: a wildcard confined to the trailing object-key segment of one
+    # specific, named bucket must stay unflagged — the fix must not turn
+    # this common, legitimate pattern into a false positive.
     policy = _policy('CleanScoped', [
         {
             'Effect': 'Allow', 'Action': ['s3:GetObject'],
@@ -108,6 +112,21 @@ def test_clean_scoped_policy_produces_no_findings():
     result = score_policy(policy)
     assert result['Findings'] == []
     assert result['RiskScore'] == 0
+
+
+def test_prefix_wildcard_bucket_name_flagged_wildcard_resource():
+    # ITDR Wave Sub-wave 2 FP/FN testing found this as a real gap: the
+    # previous check was `'*' in resource`, exact list-element membership,
+    # so a prefix-wildcarded bucket name — matching an open-ended set of
+    # buckets — silently passed as clean because the resource string
+    # wasn't the bare literal '*'. Fixed to check the resource identifier
+    # segment (before the first '/') for a wildcard character instead.
+    policy = _policy('PrefixWildcardBucket', [
+        {'Effect': 'Allow', 'Action': ['s3:GetObject'], 'Resource': 'arn:aws:s3:::company-data-*/*'}
+    ])
+    result = score_policy(policy)
+    rule_ids = [f['id'] for f in result['Findings']]
+    assert 'WILDCARD_RESOURCE' in rule_ids
 
 
 def test_score_all_filters_out_unflagged_policies():
@@ -174,6 +193,25 @@ def test_score_credentials_ignores_inactive_keys():
         'access_key_1_active': 'false',
     }]
     assert score_credentials(creds) == []
+
+
+def test_malformed_last_used_date_logs_warning_not_silent(caplog):
+    # ITDR Wave Sub-wave 2 FP/FN testing found this as a real gap: an
+    # unparseable last_used_date on an active key was silently skipped —
+    # no finding, no log line, nothing. Fixed to at least log a warning
+    # (deliberately not a new finding type/severity — this may just be a
+    # rare credential-report data-quality anomaly, not a security finding
+    # in its own right).
+    import logging
+    creds = [{
+        'user': 'malformed-date-user', 'arn': 'arn:aws:iam::123456789012:user/malformed-date-user',
+        'access_key_1_active': 'true', 'access_key_1_last_used_date': 'not-a-real-date',
+    }]
+    with caplog.at_level(logging.WARNING):
+        scored = score_credentials(creds)
+    assert scored == []  # still no finding — deliberately not new scoring semantics
+    assert any('malformed-date-user' in record.message and 'not-a-real-date' in record.message
+               for record in caplog.records)
 
 
 def test_score_credentials_ignores_recently_used_key():

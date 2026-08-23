@@ -325,3 +325,36 @@ $ python -m pytest tests/ -v
 37 passed in 0.17s
 ```
 (24 from Sub-wave 1 + 13 new.)
+
+### FP/FN testing found two real bugs, fixed both; found one real limitation, documented it
+
+Full detail, real test cases and real outcomes: `FPFN_TESTING.md`. Eight
+proposed test cases (known-good/known-bad pairs plus adversarial probes)
+were run against the actual scoring functions before any code changed;
+all eight predictions matched real behavior.
+
+Two confirmed gaps were fixed:
+- `WILDCARD_RESOURCE` used exact-string list membership (`'*' in resource`),
+  missing prefix-wildcarded resource identifiers like
+  `arn:aws:s3:::company-data-*/*`. Fixed to check the resource identifier
+  segment for a wildcard character, carefully preserving the existing
+  "wildcard confined to a trailing object-key segment stays clean"
+  behavior.
+- An unparseable `access_key_1_last_used_date` on an active credential was
+  silently skipped — no finding, no log line. Fixed to log a warning
+  (deliberately not a new finding type — may just be a data-quality
+  anomaly, not a security finding).
+
+Both fixes have regression tests using the exact inputs that surfaced
+them. Full suite after both fixes: 39 passed (37 + 2 new regression
+tests).
+
+One confirmed gap was **not** fixed, on purpose: `_is_broad_scope()`
+checks scope-string shape only, so a `Contributor` grant scoped to a
+single resource (e.g. an Azure Automation Account) that itself runs
+under a high-privilege managed identity passes as "narrow" even though
+the real blast radius is subscription-wide. Same class of gap as the
+`RemediationEngine`-no-production-trigger and no-reachable-Azure-tenant
+items above — real, worth knowing, and a graph-traversal problem (resolve
+scope → resource → managed identity → that identity's own assignments),
+not a quick fix. Documented in `FPFN_TESTING.md` rather than patched.
