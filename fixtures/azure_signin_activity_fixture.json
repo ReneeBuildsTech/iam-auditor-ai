@@ -1,0 +1,19 @@
+{
+  "_comment": "Shaped like a real Microsoft Graph response: GET /users?$select=id,signInActivity. Only principals relevant to the staleness rule's known-good/known-bad test cases are included — this isn't meant to be a complete tenant snapshot.",
+  "value": [
+    {
+      "id": "bbbbbbbb-0000-0000-0000-000000000004",
+      "signInActivity": {
+        "lastSignInDateTime": "2026-02-01T00:00:00Z",
+        "lastSignInRequestId": "aaaaaaaa-bbbb-cccc-dddd-000000000001"
+      }
+    },
+    {
+      "id": "bbbbbbbb-0000-0000-0000-000000000005",
+      "signInActivity": {
+        "lastSignInDateTime": "2026-08-20T00:00:00Z",
+        "lastSignInRequestId": "aaaaaaaa-bbbb-cccc-dddd-000000000002"
+      }
+    }
+  ]
+}

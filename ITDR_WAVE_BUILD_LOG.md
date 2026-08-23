@@ -198,3 +198,130 @@ output, all three workloads:
 3. No Alertmanager routing configured — Sub-wave 3 per CLAUDE.md.
 4. Grafana is reachable via `kubectl port-forward` only, no ingress this
    sub-wave.
+
+## Sub-wave 2: Detection & findings
+
+### The 4th-finding-type premise, corrected before building
+
+The original ITDR Wave scoping session's "3 finding types" framing (the
+4th-type item implied a 3-item scheme in `scorer/risk_scorer.py`) was an
+unverified assumption, not grounded in the actual code — confirmed via a
+fresh read (`git log` showed the file unchanged since Sub-wave 1) that the
+real structure is 7 rule IDs across exactly 2 `FindingType` categories
+(`policy`, `credential`), not 3 of anything. No prior "3" to correct to.
+Reframed as: add a new `FindingType` category (`azure_rbac`), structurally
+parallel to the existing two, not literally item #4 in a 3-item scheme.
+
+### Rule set design, grounded in real sources before proposing
+
+Six rules proposed and approved for `FindingType: 'azure_rbac'`, each
+tied to a real, current, cited source (CIS Azure Foundations Benchmark,
+Microsoft Defender for Cloud's actual recommendation text, MITRE ATT&CK)
+rather than invented in the abstract — full citations in the conversation
+that proposed them, summarized in `scorer/risk_scorer.py`'s
+`AZURE_ROLE_DEFINITION_RULES`/`AZURE_ROLE_ASSIGNMENT_RULES` comments:
+
+- `ROLE_ASSIGNMENT_ESCALATION_PATH` (CRITICAL/100) — custom role grants
+  `Microsoft.Authorization/roleAssignments/write`, the single most-cited
+  Azure RBAC escalation primitive
+- `CUSTOM_ROLE_WILDCARD_ACTION` (CRITICAL/100) — custom role with
+  `actions: ['*']`, cloning Owner's power without Owner's safeguards
+- `EXTERNAL_GUEST_PRIVILEGED_ROLE` (CRITICAL/100 — deliberately bumped
+  from the WILDCARD_RESOURCE-tier HIGH default originally proposed:
+  Owner grants `roleAssignments/write`, so a guest holding Owner already
+  has the same escalation mechanism that earns
+  `ROLE_ASSIGNMENT_ESCALATION_PATH` its CRITICAL rating, compounded with
+  being an external-tenant principal — a stacking of two risk factors
+  none of the other CRITICAL rules combine)
+- `OVERLY_BROAD_ASSIGNMENT_SCOPE` (HIGH/75) — privileged role at
+  subscription/management-group scope, not resource-group/resource scope
+- `CUSTOM_ROLE_NOTACTIONS_OVERBROAD` (HIGH/75) — `actions: ['*']` plus a
+  narrow `notActions` exclusion
+- `STALE_ROLE_ASSIGNMENT_90_DAYS` (MEDIUM/50) — no sign-in activity in
+  90+ days; the 90-day threshold isn't arbitrary symmetry with
+  `CREDENTIALS_UNUSED_90_DAYS` — it's Microsoft Defender for Cloud's own
+  actual current CIEM inactive-identity lookback window
+
+Stopped at one hygiene rule rather than forcing a second to mirror
+`credential`'s exact 5+2 split — a second would need Azure AD
+app-registration credential data, a third non-RBAC data source, and the
+brief was to ground this in RBAC patterns specifically.
+
+### Data-source availability check — zero, and not just a build gap
+
+Checked before writing any scoring logic, per instruction, rather than
+assuming a client module already existed: no Azure SDK dependencies in
+`requirements.txt`, no Azure client code anywhere in this repo, no Azure
+config in `.env`/`.env.example`, `az` CLI not installed on this VM.
+
+The reason is a real access constraint, not an unbuilt feature:
+**`multicloud-identity-governance`'s `ADR-006`
+(`docs/adr/ADR-006-scope-revision-aws-gcp-first.md`, 2026-07-27)**
+documents a genuine 6-day blocked attempt to create a usable Azure/Entra
+tenant — an undocumented Microsoft policy requiring a paid Entra ID
+P1/P2 license to create an additional tenant on an existing account,
+compounded by free-trial fraud-detection gates and a "consumer account
+without business presence" gate blocking a direct license-purchase
+workaround. There is no reachable Azure tenant anywhere in this
+portfolio. Reopening that question was explicitly declined as
+re-litigating a settled architectural decision, not new information —
+correctly so, since nothing found during this investigation contradicts
+`ADR-006`'s reasoning.
+
+Corroborating evidence found in the same pass (not the primary finding,
+but consistent with it): MIG's `requirements.txt` lists `msal==1.31.0`
+(Microsoft's auth library) that's never imported anywhere in that repo's
+code — leftover from the original pre-`ADR-006` tri-cloud plan. Logged in
+MIG's own `ITDR_WAVE_BUILD_LOG.md` rather than duplicated here; not
+removed this sub-wave (recommended as a separate small cleanup pass, not
+bundled into this detection-logic work).
+
+### Built: fixture-based simulation, same posture as MIG's `GCP_SA_KEY_SPRAWL`
+
+`scorer/risk_scorer.py::score_azure_role_definitions()` and
+`score_azure_role_assignments()` are pure functions, zero network calls —
+same shape as the existing `score_policy()`/`score_credentials()` split,
+one function per Azure object type (role definitions vs. role
+assignments, the latter also correlating against a Graph-shaped
+sign-in-activity fixture for staleness).
+
+Three new fixtures, each shaped like a real ARM/Graph API response, not
+simplified stand-ins:
+- `fixtures/azure_role_definitions_fixture.json` — 5 entries: the real
+  built-in Owner shape (`roleType: BuiltInRole`, `actions: ['*']`) as the
+  critical known-good case proving the built-in gate works; a bare-wildcard
+  custom role; a wildcard+narrow-`notActions` custom role (stacked
+  findings); an escalation-action-only custom role; a narrowly-scoped
+  clean custom role
+- `fixtures/azure_role_assignments_fixture.json` — 5 entries: guest+Owner
+  at subscription scope (stacked findings, a real compounding case, not
+  two fixtures artificially combined); member+Contributor at subscription
+  scope; member+Reader at resource-group scope (clean); member+Owner at
+  resource-group scope with stale sign-in; the same shape with recent
+  sign-in (clean — proves staleness doesn't false-positive on active
+  access)
+- `fixtures/azure_signin_activity_fixture.json` — Graph
+  `/users?$select=id,signInActivity` shape, correlated to the two
+  relevant principals above by `principalId`
+
+**Explicitly not live-equivalent** — documented as such in
+`risk_scorer.py`'s `azure_rbac` section header, cross-referencing `ADR-006`
+directly rather than re-explaining the blocker.
+
+### Tests: real output, not asserted from memory
+
+`tests/test_azure_rbac_scorer.py` — 13 new tests, each scoring the actual
+fixture files (not just inline-constructed dicts) and turning every
+fixture entry's own `_comment` annotation into a real assertion:
+`BuiltInRole` gate, each rule individually and stacked, sort order,
+staleness with and without the `signin_activity` argument supplied, and a
+sanity check that every `azure_rbac` finding's `Severity` matches
+`_severity_band(RiskScore)`.
+
+Full suite, real run:
+```
+$ python -m pytest tests/ -v
+...
+37 passed in 0.17s
+```
+(24 from Sub-wave 1 + 13 new.)
