@@ -5,7 +5,7 @@ sys.path.insert(0, REPO_ROOT)
 from auditor.scanner import run_scan
 from scorer.risk_scorer import score_all, score_credentials
 from explainer.bedrock_explainer import explain_policy
-from remediator.remediator import remediate_policy
+from remediator.remediator import remediate_policy, remediate_azure_rbac
 from reporter.reporter import generate_report
 from metrics.metrics import record_scan_run, push_metrics
 from dotenv import load_dotenv
@@ -55,6 +55,17 @@ def main():
                     'PolicyName': policy['PolicyName'],
                     'Changes': ['Rotate or deactivate this access key — see Findings for detail.'],
                 }
+            elif policy.get('FindingType') == 'azure_rbac':
+                # Never remediate_policy() — that function is built around
+                # AWS IAM policy-document shapes and would silently
+                # mishandle an azure_rbac Document (see
+                # remediator.py::remediate_azure_rbac's own docstring).
+                # Not live-reachable today (the azure_rbac scan step isn't
+                # wired into this pipeline — fixture-only, no reachable
+                # Azure tenant, ADR-006), but the branch exists so that
+                # remains true by absence of a scan step, not by an
+                # unguarded fallthrough.
+                policy['Remediation'] = remediate_azure_rbac(policy)
             else:
                 policy['Remediation'] = remediate_policy(policy)
             enriched.append(policy)

@@ -358,3 +358,39 @@ the real blast radius is subscription-wide. Same class of gap as the
 items above — real, worth knowing, and a graph-traversal problem (resolve
 scope → resource → managed identity → that identity's own assignments),
 not a quick fix. Documented in `FPFN_TESTING.md` rather than patched.
+
+### JIT/time-bound access: `STALE_ROLE_ASSIGNMENT_90_DAYS`, converted to a simulated PIM-eligible remediation
+
+Full design and reasoning: `JIT_REMEDIATION.md`. Summary:
+
+Evaluated all 13 rules across `policy`/`credential`/`azure_rbac` before
+picking a candidate — `STALE_ROLE_ASSIGNMENT_90_DAYS` won because Azure
+PIM's eligible-vs-active model exists specifically to convert exactly
+this condition (standing, rarely-used privileged access) into
+activate-on-demand access, not because it was convenient. Rejected
+`CREDENTIALS_UNUSED_90_DAYS` (AWS, live-testable today) specifically
+because a live remediation for it would mean real, unguarded AWS write
+calls — reopening the exact risk class flagged for `RemediationEngine`
+in Sub-wave 1, not avoiding it.
+
+`remediate_stale_role_assignment()` (`remediator/remediator.py`) is
+deliberately **not** a binary remediated flag (the model MIG's `ledger.py`
+uses) — it's a state migration. The `SimulatedApiCalls` it returns are
+grounded in the real Azure Resource Manager PIM API
+(`Microsoft.Authorization/roleEligibilityScheduleRequests`), not
+invented, and every result is explicitly marked simulated, citing
+`ADR-006` — same posture as the rest of `azure_rbac`.
+
+Also closed, structurally, a landmine identified while scoping this:
+`cron_runner.py`'s remediation dispatch previously fell through to
+`remediate_policy()` (AWS-policy-document-shaped) for anything that
+wasn't `'credential'` — including any future `azure_rbac` finding.
+Reproduced directly, not assumed
+(`test_remediate_policy_would_have_silently_mishandled_azure_rbac_shape`):
+it doesn't crash, it silently returns `Changes: []`. Never fired in
+practice (`azure_rbac` scoring isn't wired into the live pipeline), but
+fixed now via an explicit `elif FindingType == 'azure_rbac':` branch
+rather than left for whoever wires that scan step in later to
+rediscover.
+
+Full suite: 46 passed (39 + 7 new).
