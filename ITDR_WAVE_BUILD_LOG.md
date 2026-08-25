@@ -394,3 +394,49 @@ rather than left for whoever wires that scan step in later to
 rediscover.
 
 Full suite: 46 passed (39 + 7 new).
+
+## Sub-wave 3: Cross-project layer
+
+Most of this sub-wave's build lives in `multicloud-identity-governance`'s
+own `ITDR_WAVE_BUILD_LOG.md` (the shared Alertmanager NetworkPolicy edit,
+the P4 Glue table, the correlation query, the session/token panel, and
+the P3-pipeline-stopped finding) — this entry covers what changed in this
+repo specifically and the investigation findings that fed the shared work.
+
+### Investigation contribution: no historical credential finding has ever fired
+
+Checked exhaustively across every `logs/scan_*.json` this repo has ever
+produced, then re-confirmed live via Athena against the newly-created
+`iam_auditor_findings` table (`SELECT ... WHERE findingtype = 'credential'`
+→ zero rows both times) — `score_credentials()` has never once flagged
+anything in this portfolio's real history. Directly explains why the
+cross-project correlation panel (built in MIG's Grafana) returns zero
+rows: there's never been a P4 credential finding to correlate against in
+the first place, independent of whether the identity also exists in
+MIG's data. See MIG's build log for the full identity-by-identity
+breakdown (why `orphan-drift-user`, `admin-user`, etc. don't produce a
+match either).
+
+### Built and verified live: Alertmanager routing
+
+`k8s/prometheus/configmap.yaml` now points at the shared Alertmanager
+(`alertmanager.keycloak.svc.cluster.local:9093`), same as MIG's identical
+change. `k8s/prometheus/network-policy.yaml` got the matching egress
+rule. Required the same live edit to the shared Alertmanager's own
+`NetworkPolicy` in the `keycloak` namespace (documented once, in MIG's
+build log, not duplicated here — same live resource, one edit covered
+both namespaces' ingress entries).
+
+Verified with real propagation: after a `kubectl rollout restart`,
+`IAMAuditorScanStale` transitioned from `pending` to `firing` and was
+confirmed `active` in the shared Alertmanager's own `/api/v2/alerts`,
+alongside MIG's `MIGReconciliationStale` in the same check — both
+namespaces' routing proven in one verification pass.
+
+### Not touched this sub-wave
+
+`azure_rbac`'s zero-live-data status (Sub-wave 2) and the fixture-only
+scoring functions are unrelated to this sub-wave's cross-project work —
+the correlation/session-signal features both build on MIG's
+`mcig_governance_findings` and this repo's real `policy`/`credential`
+findings, not `azure_rbac`. Nothing changed here.

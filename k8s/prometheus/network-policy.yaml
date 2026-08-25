@@ -2,6 +2,13 @@
 # confirmed against this pod's own live ConfigMap (single scrape job,
 # "iam_auditor_pushgateway" -> pushgateway:9091, no kubernetes_sd_configs)
 # and Grafana's live datasource (Prometheus is Grafana's only datasource).
+#
+# ITDR Wave Sub-wave 3: egress to the shared Alertmanager in the keycloak
+# namespace added below. The Alertmanager pod's own NetworkPolicy
+# (keycloak namespace, not this repo — edited live via kubectl, no
+# accessible source-of-truth file found for it, see ITDR_WAVE_BUILD_LOG.md)
+# also needed a matching ingress entry for the `iam-auditor` namespace,
+# mirroring the existing grc-p1 entry already there.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -29,6 +36,16 @@ spec:
               app: pushgateway
       ports:
         - port: 9091
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: keycloak
+          podSelector:
+            matchLabels:
+              app: alertmanager
+      ports:
+        - port: 9093
           protocol: TCP
     - to:
         - namespaceSelector:

@@ -9,10 +9,13 @@
 # access (k8s/rbac_audit.sh).
 #
 # rule_files are mounted from prometheus-rules (rules-configmap.yaml) and
-# ARE evaluated here, but deliberately have no `alerting: alertmanagers:`
-# block this sub-wave — per CLAUDE.md's staged ITDR Wave plan, Alertmanager
-# routing (and any cross-project routing consistency with MIG) is Sub-wave
-# 3 scope, not Sub-wave 1 Foundation.
+# ARE evaluated here. ITDR Wave Sub-wave 3: now routed to the shared
+# Alertmanager already deployed in the keycloak namespace on this same
+# cluster (confirmed live before wiring to it — not a new deployment),
+# same pattern as MIG's identical change and grc-access-ai's original
+# precedent. See k8s/prometheus/network-policy.yaml for the egress rule
+# this requires, and ITDR_WAVE_BUILD_LOG.md for the live routing
+# verification.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -24,6 +27,11 @@ data:
       scrape_interval: 30s
     rule_files:
       - /etc/prometheus/rules/*.yml
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets:
+                - alertmanager.keycloak.svc.cluster.local:9093
     scrape_configs:
       - job_name: iam_auditor_pushgateway
         honor_labels: true # keep the `job` label scripts/metrics.py sets
