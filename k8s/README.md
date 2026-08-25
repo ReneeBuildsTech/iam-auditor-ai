@@ -99,8 +99,16 @@ inventory pins it upfront rather than rediscovering the same issue.
   `reporter.py`'s missing error handling is a real resilience change, not
   observability — out of scope for this sub-wave.
 
-- **Alerting rules loaded, not routed** — same as MIG, Alertmanager
-  routing is Sub-wave 3 per CLAUDE.md.
+- **Alerting rules loaded and routed to a shared Alertmanager**
+  (`keycloak` namespace, same cluster) — built in Sub-wave 3, same pattern
+  as MIG. `k8s/prometheus/configmap.yaml`'s `alerting: alertmanagers:`
+  block points at it, with a matching egress `NetworkPolicy` rule; the
+  shared Alertmanager's own ingress rules were updated to allow this
+  namespace alongside MIG's. `IAMAuditorScanStale` was confirmed
+  transitioning `pending` → `firing` and showing `active` in that shared
+  Alertmanager's own `/api/v2/alerts`, in the same verification pass that
+  confirmed MIG's `MIGReconciliationStale`. Full story in
+  `ITDR_WAVE_BUILD_LOG.md`.
 
 ## Verification
 
