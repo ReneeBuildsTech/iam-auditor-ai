@@ -43,15 +43,19 @@ before concluding something never happened.
 - If a claim can't be verified live, say so explicitly rather than
   presenting it as confirmed
 
-## Current initiative: ITDR Wave
+## Current initiative: ITDR Wave — COMPLETE
 Platform-wide Observability & Response enhancement spanning this repo and
-`multicloud-identity-governance` (MIG). Full scope tracked outside this
-repo; ask before assuming scope — do not invent scope items.
+`multicloud-identity-governance` (MIG). All 5 sub-waves closed; see
+`ADR-002-platform-wide-observability.md` (a pointer stub to MIG's
+`ADR-010`, which carries the wave's closing narrative) and this repo's own
+`ADR-001-verification-methodology.md`. Named gaps were carried forward on
+purpose (not hidden) — see ADR-010's Consequences section in MIG's repo —
+so "complete" means the scoped work closed, not that every adjacent gap
+was fixed.
 
 Branch: `feature/observability-hardening`
 
-Sub-wave sequence (do not jump ahead — confirm current sub-wave before
-starting work):
+Sub-wave sequence (all closed, kept here as a historical record):
 1. Foundation — Grafana/Prometheus, Ansible-as-code provisioning,
    NetworkPolicy, ServiceAccount/RBAC audit
 2. Detection & findings — 4th Azure-RBAC finding type, detection-latency
