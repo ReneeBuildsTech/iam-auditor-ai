@@ -66,3 +66,30 @@ resource "aws_glue_catalog_table" "iam_audit_logs" {
     type = "int"
   }
 }
+
+# ── Terraform state bucket lifecycle (cost audit, 2026-09-04) ─────────────────
+# iam-auditor-terraform-state-* is this project's own backend.tf/backend.hcl
+# bucket — a bootstrap resource that predates this state (chicken-and-egg:
+# can't be created by the same Terraform run that needs it to exist first),
+# so it's referenced via a data source rather than an aws_s3_bucket resource.
+# Versioning is confirmed Enabled on it (live-checked), so this only expires
+# OLD noncurrent versions after 90 days — the current/live state object is
+# never touched by this rule.
+data "aws_s3_bucket" "tfstate" {
+  bucket = "iam-auditor-terraform-state-${data.aws_caller_identity.current.account_id}"
+}
+
+resource "aws_s3_bucket_lifecycle_configuration" "tfstate" {
+  bucket = data.aws_s3_bucket.tfstate.id
+
+  rule {
+    id     = "expire-old-state-versions"
+    status = "Enabled"
+
+    filter { prefix = "" }
+
+    noncurrent_version_expiration {
+      noncurrent_days = 90
+    }
+  }
+}
