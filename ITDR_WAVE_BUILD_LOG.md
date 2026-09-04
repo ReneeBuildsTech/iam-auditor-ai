@@ -84,6 +84,32 @@ fix it" discipline applied to MIG's `RemediationEngine` gap. Live
 verification of the pipeline (below) was done via manual invocation
 instead.
 
+**Closed 2026-09-04 (post-wave):** A `IAMAuditorScanStale` alert during a
+cross-repo reconciliation-stall diagnosis (paired with a real, separate
+MIG bug — see MIG's own build log for that half) traced straight back to
+this exact gap: it was never a second, independent incident, just this
+same commented-out crontab line, still commented out, months later —
+confirmed by `logs/cron.log`'s last entry sitting at 2026-07-18 with
+nothing after it. Fixed by migrating off cron entirely rather than just
+re-enabling the line, per the rationale that cron gave zero debugging
+signal here (one stale log timestamp, no error, nothing) versus how fast
+MIG's `journalctl`-backed systemd timer let this same session pin an
+exact root cause for its half of the incident. `scheduler/cron_runner.py`
+now runs via `iam-auditor-scan.timer` / `iam-auditor-scan.service`
+(systemd `--user`, same `0 */6 * * *`-equivalent cadence, same
+`venv/bin/python3` invocation the old crontab line already used
+correctly). Live-verified: manual `systemctl --user start
+iam-auditor-scan.service` completed with `status=0/SUCCESS`, produced a
+real scan report (`logs/scan_6bc5ae97_20260904T180505Z.json`, 7 policies
+analyzed), and shipped it to
+`s3://org-siem-logs-123456789012/source=iam-auditor/...` — confirmed
+present in S3 directly, not just trusted from the run's own log line.
+`loginctl show-user user -p Linger` confirmed `Linger=yes`, so the
+timer survives logout/reboot without depending on an active session. The
+old crontab line was removed (not just left commented) with an inline
+note pointing here, so it doesn't look like an unexplained oversight to
+a future reader. **This gap is no longer standing.**
+
 ### Finding: NodePort host→pod source IP re-verified, not assumed from MIG
 Re-tested live for this namespace rather than reusing MIG's finding on
 the assumption it'd be identical (same node, same CNI, but still tested):
