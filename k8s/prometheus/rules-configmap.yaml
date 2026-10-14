@@ -14,14 +14,16 @@
 # 3 per CLAUDE.md) is out of scope here. Firing/pending state is visible
 # via Prometheus's own /alerts API.
 #
-# Operational caveat, stated plainly: cron_runner.py's crontab trigger is
-# currently commented out (see ITDR_WAVE_BUILD_LOG.md) — the
-# IAMAuditorScanStale rule below will be permanently firing until that's
-# re-enabled or the run is triggered some other way. Left in place anyway
-# (rather than omitted) because it's still the correct rule for when a
-# real trigger exists again, and a permanently-pending alert here is
-# itself an honest reflection of the real current state, not a false
-# positive to hide.
+# Operational note (2026-09-12): the scheduled trigger is
+# iam-auditor-scan.timer (migrated off crontab 2026-09-04, see
+# ITDR_WAVE_BUILD_LOG.md) — this is current and correct. Separately,
+# iam-auditor-scan.service was missing PUSHGATEWAY_URL, so every
+# scheduled run's metrics push was silently no-op'd
+# (metrics.py::push_metrics()) and IAMAuditorScanStale was firing
+# permanently on a single ~20-day-old manual test value. Fixed by
+# wiring PUSHGATEWAY_URL into the service's Environment=; live-verified
+# against a real triggered run and Prometheus's own /api/v1/rules
+# before/after.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -33,11 +35,13 @@ data:
       - name: iam-auditor-alerts
         rules:
           - alert: IAMAuditorScanStale
-            # Historical crontab cadence was every 6h (0 */6 * * *,
-            # currently commented out — see ITDR_WAVE_BUILD_LOG.md).
-            # 43200s is 2x that cadence.
-            expr: time() - iam_auditor_scan_last_success_timestamp_seconds > 43200
-            for: 5m
+            # iam-auditor-scan.timer runs every 6h. 86400s is 4x that
+            # cadence (was 2x/43200s) — widened so one missed cycle plus
+            # normal catch-up jitter (e.g. the host being suspended
+            # past a single run window) doesn't trip this on its own;
+            # it should still fire on a genuine multi-cycle stall.
+            expr: time() - iam_auditor_scan_last_success_timestamp_seconds > 86400
+            for: 10m
             labels:
               severity: critical
             annotations:
