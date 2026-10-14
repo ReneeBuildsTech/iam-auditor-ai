@@ -1,11 +1,16 @@
 import boto3
 import json
 import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv(Path(__file__).resolve().parent.parent / '.env')
+REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT))
+from metrics.metrics import record_critical_alert_published
+
+load_dotenv(REPO_ROOT / '.env')
 
 
 def _timestamp():
@@ -77,6 +82,16 @@ def publish_critical_alerts(findings: list) -> None:
             Subject  = f"[IAM AUDIT] CRITICAL — {finding['PolicyName']}",
             Message  = message
         )
+        # Metrics are observability, not part of this function's contract —
+        # a bug here must never affect whether the alert itself was sent.
+        # No try/except around sns.publish() itself above (pre-existing,
+        # not added by this instrumentation) — see metrics/metrics.py's
+        # comment on CRITICAL_ALERTS_PUBLISHED for why the failure side of
+        # this isn't separately trackable.
+        try:
+            record_critical_alert_published()
+        except Exception as metrics_err:
+            print(f"Metrics recording failed (non-fatal): {metrics_err}")
 
 
 def generate_report(findings: list, job_id: str) -> dict:

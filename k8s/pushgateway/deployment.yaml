@@ -1,0 +1,58 @@
+# Bridges iam-auditor-ai's host-side process (scheduler/cron_runner.py —
+# not an in-cluster pod) into Prometheus. Same architecture as MIG's
+# mig/pushgateway on this same cluster, including the same NodePort +
+# externalTrafficPolicy: Local approach — safe here for the identical
+# reason: single-node cluster (confirmed via `kubectl get nodes`).
+#
+# Port 30092, not MIG's 30091 — confirmed free via
+# `kubectl get svc -A --field-selector spec.type=NodePort` before picking it.
+#
+# See network-policy.yaml for what source IP this pod actually observed —
+# re-verified live for this namespace rather than assumed identical to
+# MIG's finding, even though it's the same node/CNI.
+apiVersion: v1
+kind: Service
+metadata:
+  name: pushgateway
+  namespace: iam-auditor
+spec:
+  type: NodePort
+  externalTrafficPolicy: Local
+  selector:
+    app: pushgateway
+  ports:
+    - name: http
+      port: 9091
+      targetPort: 9091
+      nodePort: 30092
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: pushgateway
+  namespace: iam-auditor
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: pushgateway
+  template:
+    metadata:
+      labels:
+        app: pushgateway
+    spec:
+      # RBAC audit (k8s/rbac_audit.sh): Pushgateway is a passive metrics
+      # store, never calls the K8s API — token unmounted entirely.
+      automountServiceAccountToken: false
+      containers:
+        - name: pushgateway
+          image: docker.io/prom/pushgateway:v1.11.0
+          ports:
+            - containerPort: 9091
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi

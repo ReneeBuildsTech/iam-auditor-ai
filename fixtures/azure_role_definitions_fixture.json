@@ -1,0 +1,85 @@
+[
+  {
+    "_comment": "Known-good: this is Owner itself, shaped like the real built-in role. roleType: BuiltInRole must gate it out of the custom-role rules below, even though it has actions: ['*'] — flagging Microsoft's own Owner definition as a 'wildcard custom role' finding would be a false positive on a role that's supposed to have this shape.",
+    "id": "/providers/Microsoft.Authorization/roleDefinitions/8e3af657-a8ff-443c-a75c-2fe8c4bcb635",
+    "roleName": "Owner",
+    "roleType": "BuiltInRole",
+    "permissions": [
+      {
+        "actions": ["*"],
+        "notActions": [],
+        "dataActions": [],
+        "notDataActions": []
+      }
+    ],
+    "assignableScopes": ["/"]
+  },
+  {
+    "_comment": "Known-bad: custom role cloning Owner's power via a bare wildcard, no notActions. Should trigger CUSTOM_ROLE_WILDCARD_ACTION only.",
+    "id": "/subscriptions/11111111-1111-1111-1111-111111111111/providers/Microsoft.Authorization/roleDefinitions/aaaaaaaa-0000-0000-0000-000000000001",
+    "roleName": "ShadowAdmin",
+    "roleType": "CustomRole",
+    "permissions": [
+      {
+        "actions": ["*"],
+        "notActions": [],
+        "dataActions": [],
+        "notDataActions": []
+      }
+    ],
+    "assignableScopes": ["/subscriptions/11111111-1111-1111-1111-111111111111"]
+  },
+  {
+    "_comment": "Known-bad: wildcard action PLUS a narrow notActions list, the almost-everything-except-a-few-actions trap. Should trigger BOTH CUSTOM_ROLE_WILDCARD_ACTION and CUSTOM_ROLE_NOTACTIONS_OVERBROAD (stacked, 100+75=175, still bands to CRITICAL).",
+    "id": "/subscriptions/11111111-1111-1111-1111-111111111111/providers/Microsoft.Authorization/roleDefinitions/aaaaaaaa-0000-0000-0000-000000000002",
+    "roleName": "AlmostEverythingRole",
+    "roleType": "CustomRole",
+    "permissions": [
+      {
+        "actions": ["*"],
+        "notActions": [
+          "Microsoft.Authorization/roleDefinitions/write"
+        ],
+        "dataActions": [],
+        "notDataActions": []
+      }
+    ],
+    "assignableScopes": ["/subscriptions/11111111-1111-1111-1111-111111111111"]
+  },
+  {
+    "_comment": "Known-bad: no bare wildcard, but explicitly grants the roleAssignments/write escalation primitive. Should trigger ROLE_ASSIGNMENT_ESCALATION_PATH only, not the wildcard rules.",
+    "id": "/subscriptions/11111111-1111-1111-1111-111111111111/providers/Microsoft.Authorization/roleDefinitions/aaaaaaaa-0000-0000-0000-000000000003",
+    "roleName": "DeploymentPipelineRole",
+    "roleType": "CustomRole",
+    "permissions": [
+      {
+        "actions": [
+          "Microsoft.Resources/deployments/*",
+          "Microsoft.Authorization/roleAssignments/write"
+        ],
+        "notActions": [],
+        "dataActions": [],
+        "notDataActions": []
+      }
+    ],
+    "assignableScopes": ["/subscriptions/11111111-1111-1111-1111-111111111111"]
+  },
+  {
+    "_comment": "Known-good: narrowly scoped custom role, no wildcard, no escalation action. Should trigger nothing.",
+    "id": "/subscriptions/11111111-1111-1111-1111-111111111111/providers/Microsoft.Authorization/roleDefinitions/aaaaaaaa-0000-0000-0000-000000000004",
+    "roleName": "StorageReaderRole",
+    "roleType": "CustomRole",
+    "permissions": [
+      {
+        "actions": [
+          "Microsoft.Storage/storageAccounts/read",
+          "Microsoft.Storage/storageAccounts/blobServices/containers/read"
+        ],
+        "notActions": [],
+        "dataActions": [],
+        "notDataActions": []
+      }
+    ],
+    "assignableScopes": ["/subscriptions/11111111-1111-1111-1111-111111111111/resourceGroups/data-rg"]
+  }
+]

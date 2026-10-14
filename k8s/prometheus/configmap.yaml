@@ -1,0 +1,49 @@
+# iam-auditor-ai's real workload (scheduler/cron_runner.py) runs as a
+# host-side, cron-invoked process on the same VM as this k3s node, not as
+# an in-cluster pod — same architecture as MIG's mig namespace on this
+# same cluster. There is nothing to scrape directly; the single scrape
+# target is the Pushgateway (k8s/pushgateway/), which cron_runner.py
+# pushes to after each run (see scripts/metrics.py). Static target only,
+# no kubernetes_sd_configs anywhere in this file — that's the basis for
+# the RBAC audit's finding that this Prometheus never needs K8s API
+# access (k8s/rbac_audit.sh).
+#
+# rule_files are mounted from prometheus-rules (rules-configmap.yaml) and
+# ARE evaluated here. ITDR Wave Sub-wave 3: now routed to the shared
+# Alertmanager already deployed in the keycloak namespace on this same
+# cluster (confirmed live before wiring to it — not a new deployment),
+# same pattern as MIG's identical change and grc-access-ai's original
+# precedent. See k8s/prometheus/network-policy.yaml for the egress rule
+# this requires, and ITDR_WAVE_BUILD_LOG.md for the live routing
+# verification.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: iam-auditor
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 30s
+    rule_files:
+      - /etc/prometheus/rules/*.yml
+    alerting:
+      alertmanagers:
+        - static_configs:
+            - targets:
+                - alertmanager.keycloak.svc.cluster.local:9093
+    scrape_configs:
+      - job_name: iam_auditor_pushgateway
+        honor_labels: true # keep the `job` label scripts/metrics.py sets
+                            # (iam_auditor_scan) instead of Prometheus
+                            # overwriting it with "iam_auditor_pushgateway"
+                            # — standard Pushgateway scrape config per the
+                            # Prometheus docs, same pattern as MIG's mig
+                            # namespace on this same cluster.
+        metrics_path: /metrics
+        scheme: http
+        static_configs:
+          - targets:
+              - pushgateway.iam-auditor.svc.cluster.local:9091
+            labels:
+              instance: pushgateway

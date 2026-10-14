@@ -1,4 +1,5 @@
 import boto3
+import copy
 import json
 import os
 import re
@@ -34,10 +35,33 @@ def _extract_json(text: str) -> dict:
     return json.loads(text)
 
 
+def _redact_own_guardrail_id(findings: list, guardrail_id: str | None) -> list:
+    """
+    IAMAuditorAIPolicy's own BedrockInvokeWithGuardrail statement embeds
+    this guardrail's id as a condition value. Sent verbatim in
+    findings_text, Bedrock's built-in AWS_ACCESS_KEY PII heuristic
+    false-positives on that alphanumeric string and blocks the request
+    before the model sees it (confirmed via trace: ENABLED). Redact only
+    the copy sent to Bedrock — the stored finding is untouched.
+    """
+    if not guardrail_id:
+        return findings
+    redacted = copy.deepcopy(findings)
+    for finding in redacted:
+        condition = finding.get('statement', {}).get('Condition', {})
+        for operator_block in condition.values():
+            for key, value in operator_block.items():
+                if value == guardrail_id:
+                    operator_block[key] = '<this-guardrail-id-redacted>'
+    return redacted
+
+
 def explain_policy(scored_policy: dict) -> dict:
     client = boto3.client('bedrock-runtime', region_name=os.getenv('AWS_REGION', 'us-east-1'))
+    guardrail_id = os.getenv('GUARDRAIL_ID')
 
-    findings_text = _sanitize_input(json.dumps(scored_policy['Findings'], indent=2))
+    safe_findings = _redact_own_guardrail_id(scored_policy['Findings'], guardrail_id)
+    findings_text = _sanitize_input(json.dumps(safe_findings, indent=2))
     policy_name   = _sanitize_input(scored_policy['PolicyName'])
 
     user_prompt = f"""Policy Name: {policy_name}
@@ -60,7 +84,6 @@ Analyze these findings and respond with the JSON schema specified."""
         "contentType": 'application/json',
         "accept": 'application/json',
     }
-    guardrail_id = os.getenv('GUARDRAIL_ID')
     if guardrail_id and guardrail_id != 'YOUR_GUARDRAIL_ID':
         invoke_kwargs["guardrailIdentifier"] = guardrail_id
         invoke_kwargs["guardrailVersion"] = os.getenv('GUARDRAIL_VERSION', 'DRAFT')
@@ -69,6 +92,10 @@ Analyze these findings and respond with the JSON schema specified."""
 
     raw = json.loads(response['body'].read())
     if raw.get('amazon-bedrock-guardrailAction') == 'INTERVENED':
+        # TODO: this treats any intervention as a full block. The
+        # guardrail's USERNAME->ANONYMIZE rule only masks text and
+        # shouldn't need to suppress the whole response the way the
+        # AWS_ACCESS_KEY->BLOCK rule does — not distinguished here yet.
         scored_policy['ai_summary'] = 'Bedrock Guardrail intervened on this response — see AWS console for details.'
         scored_policy['ai_attack'] = ''
         scored_policy['ai_remediation'] = []
