@@ -1,7 +1,7 @@
 # P4 — IAM Auditor AI: Policy Risk Scoring & Least-Privilege Remediation
 
 > **Portfolio context:** This project is part of the [ReneeBuilds Identity & Compliance Platform](https://reneebuilds.com).
-> Previous: [P3 — Okta AWS SIEM Stage 2](https://github.com/ReneeBuildsTech/project-3-okta-siem-stage2) · Next: [GRC P1 — Access Certification Platform](https://github.com/ReneeBuildsTech/grc-access-cert)
+> Previous: [P3 — Okta AWS SIEM Stage 2](https://github.com/ReneeBuildsTech/okta-aws-siem-stage2) · Next: [GRC P1 — Access Certification Platform](https://github.com/ReneeBuildsTech/grc-access-ai)
 > P4 extends the P3 shared data lake with AI-powered IAM policy auditing, risk scoring, and least-privilege remediation — and feeds findings into the same Athena layer consumed by GRC P2.
 
 ---
@@ -252,7 +252,7 @@ P4 generates per-policy risk scores, AI-generated attack narratives, and structu
 - Amazon Bedrock model access enabled for `us.anthropic.claude-sonnet-4-6`
 - Python 3.12 with pip
 - AWS CLI configured (`aws configure`)
-- P3 data lake deployed — shared S3 bucket + Glue catalog required — [ReneeBuildsTech/project-3-okta-siem-stage2](https://github.com/ReneeBuildsTech/project-3-okta-siem-stage2)
+- P3 data lake deployed — shared S3 bucket + Glue catalog required — [ReneeBuildsTech/okta-aws-siem-stage2](https://github.com/ReneeBuildsTech/okta-aws-siem-stage2)
 - k3s cluster access — optional, only required for the observability stack (Prometheus/Grafana/Alertmanager), not the core scan pipeline — see `k8s/README.md`
 - Ansible with the `kubernetes.core.k8s` collection — provisions the observability stack as code
 
@@ -375,9 +375,9 @@ iam-auditor-ai/
 | Project | Repo | Relationship |
 |---|---|---|
 | Multicloud Identity Governance (MIG) | [ReneeBuildsTech/multicloud-identity-governance](https://github.com/ReneeBuildsTech/multicloud-identity-governance) | Peer project, same ITDR Wave — shared Alertmanager routing (`keycloak` namespace) and a cross-project Athena correlation dashboard (`iam_auditor_findings` ⋈ `mcig_governance_findings`, hosted in MIG's Grafana); zero live-fired correlation rows to date, a documented data-overlap gap in current lab data, not a defect |
-| P3 — Okta AWS SIEM Stage 2 | [ReneeBuildsTech/project-3-okta-siem-stage2](https://github.com/ReneeBuildsTech/project-3-okta-siem-stage2) | Upstream — provides shared S3 data lake and Glue catalog; P4 appends `iam_audit_logs` Glue table |
+| P3 — Okta AWS SIEM Stage 2 | [ReneeBuildsTech/okta-aws-siem-stage2](https://github.com/ReneeBuildsTech/okta-aws-siem-stage2) | Upstream — provides shared S3 data lake and Glue catalog; P4 appends `iam_audit_logs` Glue table |
 | GRC P2 — Compliance Monitor | [ReneeBuildsTech/grc-compliance-monitor](https://github.com/ReneeBuildsTech/grc-compliance-monitor) | Independent project on the same shared AWS account — no verified Athena join against `iam_audit_logs` exists today |
-| GRC P1 — Access Certification | [ReneeBuildsTech/grc-access-cert](https://github.com/ReneeBuildsTech/grc-access-cert) | Shared SNS topic and Bedrock Guardrail (`IAMAuditorGuardrail`) |
+| GRC P1 — Access Certification | [ReneeBuildsTech/grc-access-ai](https://github.com/ReneeBuildsTech/grc-access-ai) | Shared SNS topic and Bedrock Guardrail (`IAMAuditorGuardrail`) |
 
 - **Author:** [ReneeBuilds.com](https://reneebuilds.com)
 - **License:** [MIT](LICENSE.md)
