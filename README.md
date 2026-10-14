@@ -269,7 +269,7 @@ cd iam-auditor-ai
 python3 -m venv venv && source venv/bin/activate
 
 # 3. Dependencies
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-dev.txt   # dev file: pytest, needed for the test suite
 
 # 4. Configure
 cp .env.example .env
