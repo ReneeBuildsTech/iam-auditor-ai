@@ -3,8 +3,8 @@ metrics.py — Prometheus metrics + best-effort Pushgateway push for
 iam-auditor-ai's host-side scan pipeline (ITDR Wave, Sub-wave 1).
 
 scheduler/cron_runner.py runs as a fresh process per invocation (currently
-triggered manually or, historically, via a 6h cron cadence — see
-ITDR_WAVE_BUILD_LOG.md), not a long-running server — there is nothing for
+triggered by the systemd user timer iam-auditor-scan.timer every 6 hours,
+or manually), not a long-running server — there is nothing for
 Prometheus to scrape directly. Metrics are recorded on prometheus_client's
 default registry during the run, then pushed once at the end via
 push_metrics(), same pattern as MIG's scripts/metrics.py.

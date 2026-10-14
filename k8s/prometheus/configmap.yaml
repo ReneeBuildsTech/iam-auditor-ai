@@ -1,5 +1,5 @@
 # iam-auditor-ai's real workload (scheduler/cron_runner.py) runs as a
-# host-side, cron-invoked process on the same VM as this k3s node, not as
+# host-side, timer-invoked process on the same VM as this k3s node, not as
 # an in-cluster pod — same architecture as MIG's mig namespace on this
 # same cluster. There is nothing to scrape directly; the single scrape
 # target is the Pushgateway (k8s/pushgateway/), which cron_runner.py
