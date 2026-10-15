@@ -2,7 +2,7 @@
 
 > **Portfolio context:** This project is part of the [ReneeBuilds Identity & Compliance Platform](https://reneebuilds.com).
 > Previous: [P3 — Okta AWS SIEM Stage 2](https://github.com/ReneeBuildsTech/okta-aws-siem-stage2) · Next: [GRC P1 — Access Certification Platform](https://github.com/ReneeBuildsTech/grc-access-ai)
-> P4 extends the P3 shared data lake with AI-powered IAM policy auditing, risk scoring, and least-privilege remediation. Its findings land in the same Athena catalog as P3's.
+> P4 extends the P3 shared data lake with IAM policy auditing, risk scoring, and least-privilege remediation drafts. Its findings land in the same Athena catalog as P3's.
 
 ---
 
@@ -25,7 +25,7 @@ Findings ship to the shared P3 data lake, where Athena can correlate them across
 
 ## Threat Model
 
-**Adversary:** A compromised service account or malicious insider exploiting overpermissive IAM policies — specifically wildcard actions, wildcard resources, or privilege escalation paths — to move laterally or escalate to administrative access within the AWS environment.
+**Adversary:** A compromised service account or malicious insider exploiting overpermissive IAM policies, specifically wildcard actions, wildcard resources, or privilege escalation paths, with the goal of moving laterally or escalating to administrative access within the AWS environment.
 
 **Attack vectors addressed:**
 - `Action: *` policies enabling lateral movement from any compromised identity
@@ -136,9 +136,17 @@ Compliance controls: PCI DSS v4.0 Req 7.1 · Req 7.2 · Req 8.4 · Req 10.5 · R
 ## Component Breakdown
 
 - **IAM Scanner** (`auditor/scanner.py`) — paginated `ListPolicies` across all customer-managed policies; `GenerateCredentialReport` for user credential hygiene; boto3 with automatic retry on throttle.
-- **Risk Scorer** (`scorer/risk_scorer.py`) — weighted rule engine; 13 detection rules across three `FindingType` categories with additive scoring; severity bands CRITICAL (≥100) / HIGH (≥75) / MEDIUM (≥50). Policy rules (`score_policy`/`score_all`): `WILDCARD_ACTION`, `WILDCARD_RESOURCE`, `PRIVILEGE_ESCALATION_PATH`, `MISSING_MFA_CONDITION`, `NOT_ACTION_ALLOW`. Credential rules (`score_credentials`, scored separately per IAM user): `CREDENTIALS_NEVER_USED`, `CREDENTIALS_UNUSED_90_DAYS`. Azure RBAC rules (`score_azure_role_definitions`/`score_azure_role_assignments`; fixture-based, see Known Limitations): `ROLE_ASSIGNMENT_ESCALATION_PATH`, `CUSTOM_ROLE_WILDCARD_ACTION`, `EXTERNAL_GUEST_PRIVILEGED_ROLE` (all CRITICAL/100), `OVERLY_BROAD_ASSIGNMENT_SCOPE`, `CUSTOM_ROLE_NOTACTIONS_OVERBROAD` (both HIGH/75), `STALE_ROLE_ASSIGNMENT_90_DAYS` (MEDIUM/50).
+- **Risk Scorer** (`scorer/risk_scorer.py`) — weighted rule engine; 13 detection rules across three `FindingType` categories with additive scoring; severity bands CRITICAL (≥100) / HIGH (≥75) / MEDIUM (≥50):
+  - Policy rules (`score_policy`/`score_all`): `WILDCARD_ACTION`, `WILDCARD_RESOURCE`, `PRIVILEGE_ESCALATION_PATH`, `MISSING_MFA_CONDITION`, `NOT_ACTION_ALLOW`
+  - Credential rules (`score_credentials`, scored separately per IAM user): `CREDENTIALS_NEVER_USED`, `CREDENTIALS_UNUSED_90_DAYS`
+  - Azure RBAC rules (`score_azure_role_definitions`/`score_azure_role_assignments`; fixture-based, see Known Limitations): `ROLE_ASSIGNMENT_ESCALATION_PATH`, `CUSTOM_ROLE_WILDCARD_ACTION`, `EXTERNAL_GUEST_PRIVILEGED_ROLE` (all CRITICAL/100), `OVERLY_BROAD_ASSIGNMENT_SCOPE`, `CUSTOM_ROLE_NOTACTIONS_OVERBROAD` (both HIGH/75), `STALE_ROLE_ASSIGNMENT_90_DAYS` (MEDIUM/50)
 - **AI Explainer** (`explainer/bedrock_explainer.py`) — invokes `us.anthropic.claude-sonnet-4-6` via cross-region inference profile; `_sanitize_input()` strips injection patterns pre-invocation; `IAMAuditorGuardrail` blocks PII at inference layer; returns structured JSON with `ai_summary`, `ai_attack`, `ai_remediation`, `ai_compliance` (dashboard API exposes these as `AI_Summary`/`AI_Attack`/`AI_Remediation`/`AI_Compliance`).
-- **Remediator** (`remediator/remediator.py`) — rule-based (no Bedrock calls); generates least-privilege replacement policy documents; replaces `Action: *` with scoped read-only equivalents; replaces `Resource: *` with ARN placeholders; flags `NotAction/Allow` statements for mandatory manual review. `remediate_stale_role_assignment()` handles `STALE_ROLE_ASSIGNMENT_90_DAYS` differently: it models a state migration (not-eligible to PIM-eligible) using the Azure Resource Manager PIM API shape (`roleEligibilityScheduleRequests`), and every result is marked simulated. I did not build live AWS remediation for `CREDENTIALS_UNUSED_90_DAYS`, because it would mean unguarded destructive AWS calls.
+- **Remediator** (`remediator/remediator.py`) — rule-based (no Bedrock calls); generates least-privilege replacement policy documents:
+  - Replaces `Action: *` with scoped read-only equivalents
+  - Replaces `Resource: *` with ARN placeholders
+  - Flags `NotAction/Allow` statements for mandatory manual review
+  - `remediate_stale_role_assignment()` handles `STALE_ROLE_ASSIGNMENT_90_DAYS` differently: it models a state migration (not-eligible to PIM-eligible) using the Azure Resource Manager PIM API shape (`roleEligibilityScheduleRequests`), and every result is marked simulated
+  - Live AWS remediation for `CREDENTIALS_UNUSED_90_DAYS` was not built, because it would mean unguarded destructive AWS calls
 - **Reporter** (`reporter/reporter.py`) — writes timestamped JSON to `logs/`; ships to S3 under `source=iam-auditor/year=YYYY/month=MM/day=DD/`; publishes SNS alerts for all CRITICAL findings.
 - **Flask Dashboard** (`dashboard/app.py`) — async REST API; `/api/scan` (POST) launches background thread; `/api/scan/status/<job_id>` (GET) polls progress; `/api/history` (GET) returns scan history. Browser UI polls every 3 seconds.
 - **Scheduled Runner** (`scheduler/cron_runner.py`) — headless pipeline entry point; no Flask dependency; runs every 6 hours from a systemd user timer; safe for concurrent execution via SQLite job locking.
@@ -209,7 +217,7 @@ Compliance controls: PCI DSS v4.0 Req 7.1 · Req 7.2 · Req 8.4 · Req 10.5 · R
 | | Req 10.5 | Audit log protection | Local JSON + S3 Hive-partitioned findings; S3 versioning prevents overwrite |
 | | Req 10.8 | Control failure alerts | SNS CRITICAL alert fires within one scan cycle of detection |
 | **NIST SP 800-53 r5** | AC-6 | Least Privilege | Rule engine detects wildcard actions and escalation paths; remediator generates scoped replacements |
-| | AC-6(1) | Authorize Access to Security Functions | `PRIVILEGE_ESCALATION_PATH` explicitly flags `iam:CreatePolicyVersion` and related escalation primitives |
+| | AC-6(1) | Authorize Access to Security Functions | `PRIVILEGE_ESCALATION_PATH` flags `iam:CreatePolicyVersion` and related escalation primitives |
 | | IA-5 | Authenticator Management | `MISSING_MFA_CONDITION` enforces MFA on sensitive IAM statements |
 | | SI-10 | Information Input Validation | `_sanitize_input()` blocks prompt injection from raw IAM policy content |
 | | SI-12 | Information Management | Bedrock Guardrail prevents PII from appearing in AI-generated findings |
@@ -232,7 +240,7 @@ I'd rather list what isn't proven than let a green test count imply it is. The t
 
 | Limitation | Current State | Production Remediation |
 |---|---|---|
-| Policy application | Remediation documents are advisory — no automated policy replacement | Integrate AWS IAM `CreatePolicyVersion` with human approval gate via Step Functions |
+| Policy application | Remediation documents are advisory; no automated policy replacement | Integrate AWS IAM `CreatePolicyVersion` with human approval gate via Step Functions |
 | Policy scope | Customer-managed policies only | Extend to AWS managed policies, inline policies, resource-based policies, and SCPs |
 | Scan trigger | Six-hour timer: a policy change can go undetected for up to six hours | Replace the timer with an AWS Config rule triggering on `IAMPolicyChange` events via EventBridge |
 | Cross-account | Single lab account | AWS Organizations delegated admin pattern with cross-account IAM role assumption |
@@ -399,10 +407,10 @@ iam-auditor-ai/
 
 | Project | Repo | Relationship |
 |---|---|---|
-| Multicloud Identity Governance (MIG) | [ReneeBuildsTech/multicloud-identity-governance](https://github.com/ReneeBuildsTech/multicloud-identity-governance) | Peer project, same ITDR Wave — shared Alertmanager routing (`keycloak` namespace) and a cross-project Athena correlation dashboard (`iam_auditor_findings` ⋈ `mcig_governance_findings`, hosted in MIG's Grafana). No live correlation rows yet; see Known Limitations. |
+| Multicloud Identity Governance (MIG) | [ReneeBuildsTech/multicloud-identity-governance](https://github.com/ReneeBuildsTech/multicloud-identity-governance) | ITDR Wave peer — shared Alertmanager routing (`keycloak` namespace) and a cross-project Athena correlation dashboard (`iam_auditor_findings` ⋈ `mcig_governance_findings`, hosted in MIG's Grafana). No live correlation rows yet; see Known Limitations. |
 | P3 — Okta AWS SIEM Stage 2 | [ReneeBuildsTech/okta-aws-siem-stage2](https://github.com/ReneeBuildsTech/okta-aws-siem-stage2) | Upstream — provides shared S3 data lake and Glue catalog; P4 appends `iam_audit_logs` Glue table |
-| GRC P2 — Compliance Monitor | [ReneeBuildsTech/grc-compliance-monitor](https://github.com/ReneeBuildsTech/grc-compliance-monitor) | Independent project on the same shared AWS account — no verified Athena join against `iam_audit_logs` exists today |
-| GRC P1 — Access Certification | [ReneeBuildsTech/grc-access-ai](https://github.com/ReneeBuildsTech/grc-access-ai) | Shared SNS topic and Bedrock Guardrail (`IAMAuditorGuardrail`) |
+| GRC P2 — Compliance Monitor | [ReneeBuildsTech/grc-compliance-monitor](https://github.com/ReneeBuildsTech/grc-compliance-monitor) | Shares the Bedrock Guardrail (`IAMAuditorGuardrail`) and the same AWS account. No verified Athena join against `iam_audit_logs` exists today |
+| GRC P1 — Access Certification | [ReneeBuildsTech/grc-access-ai](https://github.com/ReneeBuildsTech/grc-access-ai) | Shared SNS topic |
 
 - **Author:** [ReneeBuilds.com](https://reneebuilds.com)
 - **License:** [MIT](LICENSE.md)
