@@ -104,7 +104,7 @@ real scan report (`logs/scan_6bc5ae97_20260904T180505Z.json`, 7 policies
 analyzed), and shipped it to
 `s3://org-siem-logs-123456789012/source=iam-auditor/...` — confirmed
 present in S3 directly, not just trusted from the run's own log line.
-`loginctl show-user user -p Linger` confirmed `Linger=yes`, so the
+`loginctl show-user $USER -p Linger` confirmed `Linger=yes`, so the
 timer survives logout/reboot without depending on an active session. The
 old crontab line was removed (not just left commented) with an inline
 note pointing here, so it doesn't look like an unexplained oversight to
