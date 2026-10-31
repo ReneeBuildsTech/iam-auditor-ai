@@ -394,6 +394,7 @@ iam-auditor-ai/
 ├── main.tf / backend.tf            # Glue table for iam_audit_logs (appended to okta-aws-siem-stage2's catalog)
 ├── iam-auditor-policy.json         # IAM policy template (placeholders only)
 ├── iam_auditor_ai_architecture.png # Architecture diagram
+├── iam_auditor_ai_architecture.svg # SVG source of the architecture diagram
 ├── requirements-dev.txt            # Dev dependencies (pytest)
 ├── CHANGELOG.md
 ├── CONTRIBUTING.md
