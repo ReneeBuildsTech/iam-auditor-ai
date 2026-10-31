@@ -5,7 +5,7 @@
 # Ingress source for the host-triggered push path is 10.42.0.1, the cni0
 # bridge gateway address — re-verified live for this namespace via
 # `tcpdump -i any -n "port 9091 or port 30092"` while curl-POSTing to
-# http://DENYLIST_ENTRY_24:30092/..., not assumed identical to MIG's finding
+# http://<node-ip>:30092/..., not assumed identical to MIG's finding
 # just because it's the same node/CNI. Same result: SNAT'd to 10.42.0.1
 # regardless of which host-side address was used to reach the NodePort —
 # the kube-proxy hairpin-NAT behavior documented in MIG's identical

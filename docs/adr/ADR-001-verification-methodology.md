@@ -82,6 +82,12 @@ real instance from this repo's own `ITDR_WAVE_BUILD_LOG.md`:
   Reframed as adding a new category structurally parallel to the existing
   two, before any scoring logic was written against the wrong premise.
 
+  > **Update (2026-10-31):** The "exactly 2" count describes the code as it
+  > stood when this investigation ran, before the Azure RBAC category was
+  > added. `scorer/risk_scorer.py` now defines three `FindingType` values
+  > (`policy`, `credential`, `azure_rbac`) and 13 rule IDs. The text above
+  > is left as originally written.
+
 ### 5. Follow the investigation to the real root cause, even when it changes the plan
 
 - **FP/FN testing found two real bugs, fixed both, before any code

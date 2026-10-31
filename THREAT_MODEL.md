@@ -20,7 +20,7 @@ This document is the expanded threat model referenced from the README's "Threat 
 
 **Out of scope** (see README's "Out of scope" line and Known Limitations for the production remediation path):
 - AWS managed policy auditing, SCPs, resource-based policies
-- Real-time IAM API monitoring (handled by P3's CloudTrail Insights)
+- Real-time IAM API monitoring (handled by okta-aws-siem-stage2's CloudTrail Insights)
 - Cross-account IAM posture
 - Automated application of generated remediation — this tool only ever proposes, never applies
 
@@ -65,10 +65,10 @@ This document is the expanded threat model referenced from the README's "Threat 
 │          │                                                                                          │
 │          ▼                                                                                          │
 │   ┌──────────────┐   write    ┌────────────┐   write   ┌─────────────┐                            │
-│   │ reporter.py   │───────────▶│ jobs.db     │           │ S3 (P3 lake)│◀── shared with other repos │
-│   │               │───────────▶│ (SQLite)    │           └─────────────┘                            │
-│   │               │── SNS ────▶│ okta-siem-  │                                                       │
-│   │               │   publish  │ alerts topic│                                                       │
+│   │ reporter.py   │───────────▶│ jobs.db     │           │ S3 lake     │◀── shared with other repos │
+│   │               │───────────▶│ (SQLite)    │           │ (okta-aws-  │                            │
+│   │               │── SNS ────▶│ okta-siem-  │           │ siem-stage2)│                             │
+│   │               │   publish  │ alerts topic│           └─────────────┘                             │
 │   └──────────────┘            └────────────┘                                                        │
 │                                       ▲                                                              │
 │                                       │ read-only, no auth                                           │

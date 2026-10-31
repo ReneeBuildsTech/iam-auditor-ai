@@ -52,7 +52,7 @@ ansible-playbook -i ansible/inventory/hosts.ini \
 # reports changed=0 across every task (see ITDR_WAVE_BUILD_LOG.md).
 
 # 3. Point the host-side scan pipeline at the Pushgateway:
-export PUSHGATEWAY_URL="http://DENYLIST_ENTRY_24:30092"
+export PUSHGATEWAY_URL="http://<node-ip>:30092"
 ```
 
 `ansible_python_interpreter=/usr/bin/python3` is pinned in

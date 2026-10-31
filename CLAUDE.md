@@ -1,4 +1,4 @@
-# iam-auditor-ai (P4)
+# iam-auditor-ai
 
 ## Project overview
 AI-augmented AWS IAM policy auditor. Scans customer-managed IAM policies
@@ -15,7 +15,9 @@ This repo's build history is not one continuous record — it spans
 multiple separate chat sessions, and no single session has the complete
 picture. Concretely hit this friction during the ITDR Wave Sub-wave 1
 investigation: confirming why `cron_runner.py`'s crontab entry is
-currently commented out required information from outside this session
+commented out (it was migrated to the `iam-auditor-scan.timer` systemd
+user timer, which runs every 6 hours; confirmed on the VM) required
+information from outside this session
 (see `ITDR_WAVE_BUILD_LOG.md`'s cron history entry, which explicitly
 separates confirmed facts from "not yet found — search limitation, not
 confirmed absence"). Don't assume a fresh session's own investigation is
@@ -53,7 +55,7 @@ purpose (not hidden) — see ADR-010's Consequences section in MIG's repo —
 so "complete" means the scoped work closed, not that every adjacent gap
 was fixed.
 
-Branch: `feature/observability-hardening`
+Branch: `feature/observability-hardening` (merged into `main`)
 
 Sub-wave sequence (all closed, kept here as a historical record):
 1. Foundation — Grafana/Prometheus, Ansible-as-code provisioning,
@@ -76,10 +78,14 @@ Sub-wave sequence (all closed, kept here as a historical record):
   friction in the summary
 
 ## Finding vocabulary (do not assume this mirrors MIG's)
-Two `FindingType`s: `policy` and `credential`. Rule IDs:
+Three `FindingType`s: `policy`, `credential` and `azure_rbac`. Rule IDs:
 `WILDCARD_ACTION`, `WILDCARD_RESOURCE`, `PRIVILEGE_ESCALATION_PATH`,
 `MISSING_MFA_CONDITION`, `NOT_ACTION_ALLOW` (policy-side);
-`CREDENTIALS_NEVER_USED`, `CREDENTIALS_UNUSED_90_DAYS` (credential-side).
+`CREDENTIALS_NEVER_USED`, `CREDENTIALS_UNUSED_90_DAYS` (credential-side);
+`ROLE_ASSIGNMENT_ESCALATION_PATH`, `CUSTOM_ROLE_WILDCARD_ACTION`,
+`CUSTOM_ROLE_NOTACTIONS_OVERBROAD`, `EXTERNAL_GUEST_PRIVILEGED_ROLE`,
+`OVERLY_BROAD_ASSIGNMENT_SCOPE`, `STALE_ROLE_ASSIGNMENT_90_DAYS`
+(`azure_rbac`, fixture-only).
 Each carries a `severity` (CRITICAL/HIGH/MEDIUM) and numeric `score`,
 summed per scanned item into `RiskScore` + a banded `Severity`
 (LOW/MEDIUM/HIGH/CRITICAL, `scorer/risk_scorer.py::_severity_band`).

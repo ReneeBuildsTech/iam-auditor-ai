@@ -1,23 +1,23 @@
-# P4 — IAM Auditor AI: Policy Risk Scoring & Least-Privilege Remediation
+# IAM Auditor AI (iam-auditor-ai): Policy Risk Scoring & Least-Privilege Remediation
 
 > **Portfolio context:** This project is part of the [ReneeBuilds Identity & Compliance Platform](https://reneebuilds.com).
-> Previous: [P3 — Okta AWS SIEM Stage 2](https://github.com/ReneeBuildsTech/okta-aws-siem-stage2) · Next: [GRC P1 — Access Certification Platform](https://github.com/ReneeBuildsTech/grc-access-ai)
-> P4 extends the P3 shared data lake with IAM policy auditing, risk scoring, and least-privilege remediation drafts. Its findings land in the same Athena catalog as P3's.
+> Previous: [okta-aws-siem-stage2 — Okta AWS SIEM](https://github.com/ReneeBuildsTech/okta-aws-siem-stage2) · Next: [grc-access-ai — Access Certification Platform](https://github.com/ReneeBuildsTech/grc-access-ai)
+> iam-auditor-ai extends the okta-aws-siem-stage2 shared data lake with IAM policy auditing, risk scoring, and least-privilege remediation drafts. Its findings land in the same Athena catalog as okta-aws-siem-stage2's.
 
 ---
 
 ## Portfolio Summary
 
-Overpermissive IAM policies are a common path to privilege escalation in cloud environments, and they're hard to review by hand at scale. P4 automates that review: a paginated scanner reads the customer-managed IAM policies in my lab AWS account, a weighted rule engine scores each one CRITICAL, HIGH, or MEDIUM, and Amazon Bedrock explains the risk and suggests a fix. CRITICAL findings trigger an SNS alert.
+Overpermissive IAM policies are a common path to privilege escalation in cloud environments, and they're hard to review by hand at scale. iam-auditor-ai automates that review: a paginated scanner reads the customer-managed IAM policies in my lab AWS account, a weighted rule engine scores each one CRITICAL, HIGH, or MEDIUM, and Amazon Bedrock explains the risk and suggests a fix. CRITICAL findings trigger an SNS alert.
 
-Findings ship to the shared P3 data lake, where Athena can correlate them across projects, including a join against MIG (Multicloud Identity Governance), a peer project in the same ITDR Wave. The pipeline is instrumented with Prometheus and Grafana, routes alerts to an Alertmanager shared with MIG, and runs unattended every six hours from a systemd timer.
+Findings ship to the shared okta-aws-siem-stage2 data lake, where Athena can correlate them across projects, including a join against MIG (Multicloud Identity Governance), a peer project in the same ITDR Wave. The pipeline is instrumented with Prometheus and Grafana, routes alerts to an Alertmanager shared with MIG, and runs unattended every six hours from a systemd timer.
 
 **Key capabilities:**
 - **AI-enriched risk analysis** — Bedrock (Claude Sonnet 4.6) returns structured JSON (`ai_summary`, `ai_attack`, `ai_remediation`, `ai_compliance` internally; exposed as `AI_Summary`/`AI_Attack`/`AI_Remediation`/`AI_Compliance` via the dashboard API) per finding
-- **Weighted rule engine** — 13 detection rules across three categories (five policy-level, two credential-level, six Azure RBAC, which are fixture-based; see Known Limitations) with severity bands: CRITICAL (≥100), HIGH (≥75), MEDIUM (≥50)
+- **Weighted rule engine** — 13 detection rules across three categories (five policy-level, two credential-level, six Azure RBAC, which are fixture-based; see Known Limitations) with severity bands: CRITICAL (≥100), HIGH (≥75), MEDIUM (≥50), LOW (below 50)
 - **Least-privilege remediation drafts** — `remediator.py` generates replacement policy documents, replacing `Action: *` and `Resource: *` with scoped equivalents. Nothing is applied automatically (see Known Limitations)
 - **Prompt injection protection** — `_sanitize_input()` guards Bedrock invocation; Bedrock Guardrail blocks PII at inference layer
-- **S3 data lake integration** — findings ship to shared P3 bucket under `source=iam-auditor/` prefix; queryable via Athena
+- **S3 data lake integration** — findings ship to shared okta-aws-siem-stage2 bucket under `source=iam-auditor/` prefix; queryable via Athena
 - **Async Flask dashboard** — live progress polling, findings cards, scan history; background thread runs full pipeline
 - **Headless scheduled runner** — `cron_runner.py` runs every 6 hours from a systemd user timer; no Flask dependency; safe for unattended execution
 
@@ -34,9 +34,9 @@ Findings ship to the shared P3 data lake, where Athena can correlate them across
 - Stale credentials (`CREDENTIALS_UNUSED_90_DAYS`, `CREDENTIALS_NEVER_USED`) as persistent attack surface
 - Missing MFA conditions on sensitive IAM statements enabling unauthenticated privilege use
 
-**Detection boundary:** P4 detects policy-level risk in customer-managed IAM policies at scan time (every 6 hours). It generates remediation documents but does not apply them; applying one is a manual step. Real-time detection of IAM API calls is handled by P3 CloudTrail Insights.
+**Detection boundary:** iam-auditor-ai detects policy-level risk in customer-managed IAM policies at scan time (every 6 hours). It generates remediation documents but does not apply them; applying one is a manual step. Real-time detection of IAM API calls is handled by okta-aws-siem-stage2 CloudTrail Insights.
 
-**Out of scope:** AWS managed policy auditing, SCPs, resource-based policies, and real-time IAM API monitoring (P3). Cross-account IAM posture is a production delta item.
+**Out of scope:** AWS managed policy auditing, SCPs, resource-based policies, and real-time IAM API monitoring (okta-aws-siem-stage2). Cross-account IAM posture is a production delta item.
 
 ---
 
@@ -89,8 +89,8 @@ python3 scheduler/cron_runner.py --mock
                               │
               ┌───────────────┘
               ▼
-   AWS Glue (iam_audit_logs) ──► Amazon Athena ──► QuickSight
-              okta_siem_db                      IAM Security Posture
+   AWS Glue (iam_audit_logs) ──► Amazon Athena
+              okta_siem_db
 
 ┌─────────────────────────────────────────────────────────────────────┐
 │                  Flask Control Plane                                │
@@ -99,7 +99,7 @@ python3 scheduler/cron_runner.py --mock
 │  Browser dashboard — progress bar · findings cards · scan history   │
 └─────────────────────────────────────────────────────────────────────┘
 
-Cross-project: iam_audit_logs ◄──── shared P3 data lake ────► okta_siem_logs
+Cross-project: iam_audit_logs ◄──── shared okta-aws-siem-stage2 data lake ────► okta_siem_logs
 ```
 
 ```
@@ -127,7 +127,7 @@ Cross-project: iam_audit_logs ◄──── shared P3 data lake ────�
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-> GRC P2 (Compliance Monitor) is on the same shared AWS account but has no verified Athena join against `iam_audit_logs` today. Its own compliance data lives in a local SQLite table (`compliance_findings`), not a Glue table.
+> grc-compliance-monitor is on the same shared AWS account but has no verified Athena join against `iam_audit_logs` today. Its own compliance data lives in a local SQLite table (`compliance_findings`), not a Glue table.
 
 Compliance controls: PCI DSS v4.0 Req 7.1 · Req 7.2 · Req 8.4 · Req 10.5 · Req 10.8 · NIST AC-6 · IA-5 · SI-10
 
@@ -150,7 +150,7 @@ Compliance controls: PCI DSS v4.0 Req 7.1 · Req 7.2 · Req 8.4 · Req 10.5 · R
 - **Reporter** (`reporter/reporter.py`) — writes timestamped JSON to `logs/`; ships to S3 under `source=iam-auditor/year=YYYY/month=MM/day=DD/`; publishes SNS alerts for all CRITICAL findings.
 - **Flask Dashboard** (`dashboard/app.py`) — async REST API; `/api/scan` (POST) launches background thread; `/api/scan/status/<job_id>` (GET) polls progress; `/api/history` (GET) returns scan history. Browser UI polls every 3 seconds.
 - **Scheduled Runner** (`scheduler/cron_runner.py`) — headless pipeline entry point; no Flask dependency; runs every 6 hours from a systemd user timer; safe for concurrent execution via SQLite job locking.
-- **Bedrock Guardrail** — `IAMAuditorGuardrail` (PII blocking); applied via `bedrock:GuardrailIdentifier` IAM condition key; shared with GRC P2.
+- **Bedrock Guardrail** — `IAMAuditorGuardrail` (PII blocking); applied via `bedrock:GuardrailIdentifier` IAM condition key; shared with grc-compliance-monitor.
 - **Metrics** (`metrics/metrics.py`) — Prometheus counters/gauges/histograms wrapping `cron_runner.py`'s outcomes, pushed best-effort to a Pushgateway; a metrics-layer outage can never fail the scan pipeline it's describing.
 
 ---
@@ -159,22 +159,22 @@ Compliance controls: PCI DSS v4.0 Req 7.1 · Req 7.2 · Req 8.4 · Req 10.5 · R
 
 | Layer | Technology | Justification |
 |---|---|---|
-| Language | Python 3.12 | Type hint support; boto3 ecosystem; `concurrent.futures` for async Flask background thread |
+| Language | Python 3.12 | Type hint support; boto3 ecosystem; `threading` for the async Flask background thread |
 | Web framework | Flask 3.x | Async background thread pattern for long-running scan jobs; polling API avoids request timeout |
 | AI / ML | Amazon Bedrock — Claude Sonnet 4.6 | Structured JSON output for `AI_Attack` and `AI_Remediation` fields; consistent format across all platform projects |
-| Guardrail | Amazon Bedrock Guardrails (`IAMAuditorGuardrail`) | PII blocking at inference layer; shared with GRC P2 to avoid duplicate infrastructure |
+| Guardrail | Amazon Bedrock Guardrails (`IAMAuditorGuardrail`) | PII blocking at inference layer; shared with grc-compliance-monitor to avoid duplicate infrastructure |
 | Job persistence | SQLite (`db/jobs.db`) | Lightweight job state tracking; scan history without RDS dependency |
-| IaC (analytics) | Terraform >= 1.7.0 | Glue table appended to P3 catalog; keeps analytics layer declarative and drift-detected |
-| Analytics | AWS Glue + Athena + QuickSight | Shared catalog from P3; `iam_audit_logs` table enables cross-project SQL joins |
+| IaC (analytics) | Terraform >= 1.7.0 | Glue table appended to okta-aws-siem-stage2 catalog; keeps analytics layer declarative and drift-detected |
+| Analytics | AWS Glue + Athena | Shared catalog from okta-aws-siem-stage2; `iam_audit_logs` table enables cross-project SQL joins |
 | Alerting | Amazon SNS (shared `okta-siem-alerts`) | Single operator subscription covers CRITICAL findings across all platform projects |
-| Storage | Amazon S3 (shared P3 data lake) | Hive-partitioned under `source=iam-auditor/`; immediately queryable via existing Athena workgroup |
+| Storage | Amazon S3 (shared okta-aws-siem-stage2 data lake) | Hive-partitioned under `source=iam-auditor/`; immediately queryable via existing Athena workgroup |
 | Scheduler | systemd user timer (every 6 hours) | Simple, auditable cadence; each run writes a timestamped scan log to `logs/` |
 | Observability | Prometheus + Grafana + Pushgateway (k3s) | Metrics pushed from the host-side scheduled pipeline via Pushgateway (no in-cluster workload to scrape directly); Grafana dashboard renders through its own datasource proxy |
 | Alerting routing | Shared Alertmanager (`keycloak` namespace, same cluster) | Same routing pattern as MIG's peer project — both repos' Prometheus instances route to one shared Alertmanager instance |
 | IaC (observability) | Ansible (`kubernetes.core.k8s`) | Dashboards + alerting rules provisioned as code, not `kubectl apply` / manual ConfigMap edits — see `k8s/README.md` |
 | Runtime | RHEL 10 VM (Hyper-V) | Consistent platform across all portfolio projects |
 
-> **Enterprise equivalent:** Commercial CSPM tools such as Prisma Cloud's IAM Security module and CrowdStrike Falcon CSPM cover this ground at much larger scale. P4 implements a small slice of it (policy risk scoring, privilege escalation path detection, and remediation drafts) with open-source tooling and AI-generated attack narratives.
+> **Enterprise equivalent:** Commercial CSPM tools such as Prisma Cloud's IAM Security module and CrowdStrike Falcon CSPM cover this ground at much larger scale. iam-auditor-ai implements a small slice of it (policy risk scoring, privilege escalation path detection, and remediation drafts) with open-source tooling and AI-generated attack narratives.
 
 ---
 
@@ -201,7 +201,7 @@ Compliance controls: PCI DSS v4.0 Req 7.1 · Req 7.2 · Req 8.4 · Req 10.5 · R
 | Audit log — S3 data lake | `reporter.py` `ship_to_s3()` — Hive-partitioned | `reporter/reporter.py` | PCI DSS Req 10.5 / SOX ITGC |
 | CRITICAL alerting | `reporter.py` `publish_critical_alerts()` — SNS per finding | `reporter/reporter.py` | PCI DSS Req 10.8 |
 | Scheduled audit | `cron_runner.py` on a systemd user timer, every 6 hours | `scheduler/cron_runner.py` | SOX ITGC / NIST ID.AM-3 |
-| Cross-project correlation | Athena `iam_audit_logs` joined against `okta_siem_logs` | Glue catalog / `main.tf` (P3) | NIST DE.AE-3 |
+| Cross-project correlation | Athena `iam_audit_logs` joined against `okta_siem_logs` | Glue catalog / `main.tf` (okta-aws-siem-stage2) | NIST DE.AE-3 |
 
 > The six Azure RBAC rules run against fixtures only (see Known Limitations). They're listed here for completeness, not as live-fired Azure audit coverage.
 
@@ -221,8 +221,8 @@ Compliance controls: PCI DSS v4.0 Req 7.1 · Req 7.2 · Req 8.4 · Req 10.5 · R
 | | IA-5 | Authenticator Management | `MISSING_MFA_CONDITION` enforces MFA on sensitive IAM statements |
 | | SI-10 | Information Input Validation | `_sanitize_input()` blocks prompt injection from raw IAM policy content |
 | | SI-12 | Information Management | Bedrock Guardrail prevents PII from appearing in AI-generated findings |
-| | AU-11 | Audit Record Retention | S3 lifecycle inherited from P3 — 7-year retention |
-| **SOC 2 (TSC)** | CC6.1 | Logical Access | Full policy inventory with risk scoring surfaced in QuickSight IAM Security Posture dashboard |
+| | AU-11 | Audit Record Retention | S3 lifecycle inherited from okta-aws-siem-stage2 — 7-year retention |
+| **SOC 2 (TSC)** | CC6.1 | Logical Access | Per-policy risk scores are written to the `iam_audit_logs` Glue table and queryable in Athena; the Flask dashboard shows scan results. The QuickSight dashboard was decommissioned (see Known Limitations) |
 | | CC7.2 | Anomaly Detection | AI-enriched findings include Bedrock-generated attack scenario per policy |
 
 > **QSA Evidence Pointer:** Primary audit artifacts for this project:
@@ -251,25 +251,26 @@ I'd rather list what isn't proven than let a green test count imply it is. The t
 | Cross-project correlation | The join with MIG's findings works, but no row has fired yet because this lab's flagged identities don't overlap with real IAM users in the shared AWS account | Needs overlapping identities in both data sets |
 | Guardrail interventions | Any Bedrock Guardrail intervention suppresses the whole AI explanation for that finding, even when the guardrail only masks text (a TODO in `explainer/bedrock_explainer.py`) | Distinguish masking from blocking and keep the explanation when only text was masked |
 | Dependencies and CI | `requirements.txt` uses minimum-version pins (`>=`) and there is no CI workflow; the 46 tests run locally | Pin exact versions, audit dependencies, and run the suite on every push |
+| QuickSight dashboard | Decommissioned: the account's QuickSight subscription is cancelled (`describe-account-subscription` returned `UNSUBSCRIBED` on 2026-10-31), so the IAM Security Posture dashboard no longer exists. Findings remain queryable in Athena through `iam_audit_logs` | Query `iam_audit_logs` in Athena directly, or use another BI front end |
 
 ---
 
 ## Ideas I Haven't Built
 
-P4 produces per-policy risk scores, AI-generated attack narratives, and remediation drafts. Three directions this data could go. None of them exists yet:
+iam-auditor-ai produces per-policy risk scores, AI-generated attack narratives, and remediation drafts. Three directions this data could go. None of them exists yet:
 - A **policy risk classifier** trained on historical scan findings, to predict severity for a new policy before it is attached
-- **Cross-domain attack path modeling** through Athena joins: IAM escalation paths (P4) correlated with Okta auth failures (P3) on the same identity
+- **Cross-domain attack path modeling** through Athena joins: IAM escalation paths (iam-auditor-ai) correlated with Okta auth failures (okta-aws-siem-stage2) on the same identity
 - **Labeled training data** for a domain-adapted IAM model: `(policy_document, risk_level, attack_scenario)` triplets from past scans
 
 ---
 
 ## Prerequisites
 
-- AWS account with IAM, Bedrock, S3, SNS, Glue, Athena, QuickSight access
+- AWS account with IAM, Bedrock, S3, SNS, Glue, Athena access
 - Amazon Bedrock model access enabled for `us.anthropic.claude-sonnet-4-6`
 - Python 3.12 with pip
 - AWS CLI configured (`aws configure`)
-- P3 data lake deployed — shared S3 bucket + Glue catalog required — [ReneeBuildsTech/okta-aws-siem-stage2](https://github.com/ReneeBuildsTech/okta-aws-siem-stage2)
+- okta-aws-siem-stage2 data lake deployed — shared S3 bucket + Glue catalog required — [ReneeBuildsTech/okta-aws-siem-stage2](https://github.com/ReneeBuildsTech/okta-aws-siem-stage2)
 - k3s cluster access — optional, only required for the observability stack (Prometheus/Grafana/Alertmanager), not the core scan pipeline — see `k8s/README.md`
 - Ansible with the `kubernetes.core.k8s` collection — provisions the observability stack as code
 
@@ -291,8 +292,7 @@ pip install -r requirements.txt -r requirements-dev.txt   # dev file: pytest, ne
 # 4. Configure
 cp .env.example .env
 # Required vars: AWS_REGION, BEDROCK_MODEL_ID, GUARDRAIL_ID, GUARDRAIL_VERSION,
-#                S3_DATA_LAKE_BUCKET, SNS_TOPIC_ARN, QUICKSIGHT_ACCOUNT_ID,
-#                QUICKSIGHT_NAMESPACE
+#                S3_DATA_LAKE_BUCKET, SNS_TOPIC_ARN
 # AWS credentials are read from the default boto3 credential chain
 # (~/.aws/credentials, IAM role, etc.) — not from .env
 
@@ -351,7 +351,7 @@ iam-auditor-ai/
 ├── auditor/
 │   └── scanner.py                  # IAM policy scanner — ListPolicies + credential report
 ├── scorer/
-│   └── risk_scorer.py              # Weighted rule engine — 13 rules across policy/credential/azure_rbac, 3 severity bands
+│   └── risk_scorer.py              # Weighted rule engine — 13 rules across policy/credential/azure_rbac, 4 severity bands
 ├── explainer/
 │   └── bedrock_explainer.py        # Bedrock AI triage — structured JSON output
 ├── remediator/
@@ -391,7 +391,7 @@ iam-auditor-ai/
 ├── FPFN_TESTING.md                 # False-positive/false-negative testing notes
 ├── JIT_REMEDIATION.md              # Notes on the time-bound access remediation model
 ├── ITDR_WAVE_BUILD_LOG.md          # ITDR Wave build log
-├── main.tf / backend.tf            # Glue table for iam_audit_logs (appended to P3's catalog)
+├── main.tf / backend.tf            # Glue table for iam_audit_logs (appended to okta-aws-siem-stage2's catalog)
 ├── iam-auditor-policy.json         # IAM policy template (placeholders only)
 ├── iam_auditor_ai_architecture.png # Architecture diagram
 ├── requirements-dev.txt            # Dev dependencies (pytest)
@@ -408,9 +408,9 @@ iam-auditor-ai/
 | Project | Repo | Relationship |
 |---|---|---|
 | Multicloud Identity Governance (MIG) | [ReneeBuildsTech/multicloud-identity-governance](https://github.com/ReneeBuildsTech/multicloud-identity-governance) | ITDR Wave peer — shared Alertmanager routing (`keycloak` namespace) and a cross-project Athena correlation dashboard (`iam_auditor_findings` ⋈ `mcig_governance_findings`, hosted in MIG's Grafana). No live correlation rows yet; see Known Limitations. |
-| P3 — Okta AWS SIEM Stage 2 | [ReneeBuildsTech/okta-aws-siem-stage2](https://github.com/ReneeBuildsTech/okta-aws-siem-stage2) | Upstream — provides shared S3 data lake and Glue catalog; P4 appends `iam_audit_logs` Glue table |
-| GRC P2 — Compliance Monitor | [ReneeBuildsTech/grc-compliance-monitor](https://github.com/ReneeBuildsTech/grc-compliance-monitor) | Shares the Bedrock Guardrail (`IAMAuditorGuardrail`) and the same AWS account. No verified Athena join against `iam_audit_logs` exists today |
-| GRC P1 — Access Certification | [ReneeBuildsTech/grc-access-ai](https://github.com/ReneeBuildsTech/grc-access-ai) | Shared SNS topic |
+| okta-aws-siem-stage2 | [ReneeBuildsTech/okta-aws-siem-stage2](https://github.com/ReneeBuildsTech/okta-aws-siem-stage2) | Upstream — provides shared S3 data lake and Glue catalog; iam-auditor-ai appends `iam_audit_logs` Glue table |
+| grc-compliance-monitor | [ReneeBuildsTech/grc-compliance-monitor](https://github.com/ReneeBuildsTech/grc-compliance-monitor) | Shares the Bedrock Guardrail (`IAMAuditorGuardrail`) and the same AWS account. No verified Athena join against `iam_audit_logs` exists today |
+| grc-access-ai | [ReneeBuildsTech/grc-access-ai](https://github.com/ReneeBuildsTech/grc-access-ai) | Shared SNS topic |
 
 - **Author:** [ReneeBuilds.com](https://reneebuilds.com)
 - **License:** [MIT](LICENSE.md)

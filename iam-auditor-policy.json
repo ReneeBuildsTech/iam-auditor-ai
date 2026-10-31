@@ -64,19 +64,6 @@
         "glue:GetPartitions", "glue:CreateTable", "glue:UpdateTable"
       ],
       "Resource": "*"
-    },
-    {
-      "Sid": "QuickSightDatasetAccess",
-      "Effect": "Allow",
-      "Action": [
-        "quicksight:CreateDataSet", "quicksight:UpdateDataSet",
-        "quicksight:DescribeDataSet", "quicksight:ListDataSets",
-        "quicksight:CreateAnalysis", "quicksight:DescribeAnalysis",
-        "quicksight:CreateDashboard", "quicksight:UpdateDashboard",
-        "quicksight:DescribeDashboard", "quicksight:ListDashboards",
-        "quicksight:PassDataSet"
-      ],
-      "Resource": "*"
     }
   ]
 }

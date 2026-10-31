@@ -35,7 +35,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 - Cron Runner (`scheduler/cron_runner.py`) — headless pipeline runner; registered in crontab at `0 */6 * * *`
 - Bedrock Guardrail (`IAMAuditorGuardrail`) — PII blocking; enforced via IAM condition key `bedrock:GuardrailIdentifier`
 - `IAMAuditorAIPolicy` — least-privilege IAM policy for all required AWS API calls; v2 with real guardrail ARN
-- Glue table (`iam_audit_logs`) — registered in shared P3 `okta_siem_db` via Terraform append; partition projection on `source`, `year`, `month`, `day`
+- Glue table (`iam_audit_logs`) — registered in shared okta-aws-siem-stage2 `okta_siem_db` via Terraform append; partition projection on `source`, `year`, `month`, `day`
 - Cross-project Athena queries — brute-force correlation query joining `okta_siem_logs` + `iam_audit_logs`; unified timeline query
 - QuickSight IAM Security Posture dashboard — Athena dataset `IAM-Audit-Athena`; published and shared with `DENYLIST_ENTRY_27`; daily SPICE refresh at 08:00 UTC
 - `.env.example` — safe configuration template with all required keys

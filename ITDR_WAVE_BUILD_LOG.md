@@ -2,7 +2,7 @@
 
 Dedicated wave build log per CLAUDE.md's convention (separate from MIG's
 own `ITDR_WAVE_BUILD_LOG.md` — these are two separate repos with separate
-histories). Covers Sub-wave 1 (Foundation) for `iam-auditor-ai` (P4),
+histories). Covers Sub-wave 1 (Foundation) for `iam-auditor-ai`,
 mirroring MIG's Foundation pass in kind, adapted in specifics.
 
 Branch: `feature/observability-hardening`.
@@ -114,7 +114,7 @@ a future reader. **This gap is no longer standing.**
 Re-tested live for this namespace rather than reusing MIG's finding on
 the assumption it'd be identical (same node, same CNI, but still tested):
 `sudo tcpdump -i any -n "port 9091 or port 30092"` while curl-POSTing to
-`http://DENYLIST_ENTRY_24:30092/...`. Result: `10.42.0.1.<srcport> >
+`http://<node-ip>:30092/...`. Result: `10.42.0.1.<srcport> >
 10.42.0.112.9091` — the same cni0 bridge gateway address MIG observed,
 confirmed independently for this namespace's own Pushgateway pod.
 `k8s/pushgateway/network-policy.yaml`'s ingress rule uses
@@ -425,8 +425,8 @@ Full suite: 46 passed (39 + 7 new).
 
 Most of this sub-wave's build lives in `multicloud-identity-governance`'s
 own `ITDR_WAVE_BUILD_LOG.md` (the shared Alertmanager NetworkPolicy edit,
-the P4 Glue table, the correlation query, the session/token panel, and
-the P3-pipeline-stopped finding) — this entry covers what changed in this
+the iam-auditor-ai Glue table, the correlation query, the session/token panel, and
+the okta-aws-siem-pipeline-stopped finding) — this entry covers what changed in this
 repo specifically and the investigation findings that fed the shared work.
 
 ### Investigation contribution: no historical credential finding has ever fired
@@ -437,7 +437,7 @@ produced, then re-confirmed live via Athena against the newly-created
 → zero rows both times) — `score_credentials()` has never once flagged
 anything in this portfolio's real history. Directly explains why the
 cross-project correlation panel (built in MIG's Grafana) returns zero
-rows: there's never been a P4 credential finding to correlate against in
+rows: there's never been an iam-auditor-ai credential finding to correlate against in
 the first place, independent of whether the identity also exists in
 MIG's data. See MIG's build log for the full identity-by-identity
 breakdown (why `orphan-drift-user`, `admin-user`, etc. don't produce a

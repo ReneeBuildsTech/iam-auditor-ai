@@ -1,5 +1,5 @@
-# okta_siem_db is owned and created by P3's own Terraform
-# (project-3-okta-siem-stage2/main.tf). The AWS provider has no data
+# okta_siem_db is owned and created by okta-aws-siem-stage2's own
+# Terraform (main.tf in that repo). The AWS provider has no data
 # source for aws_glue_catalog_database (confirmed via terraform init
 # error, 2026-08-08) — referenced here as a literal string instead,
 # deliberately not as a resource, to avoid two Terraform states both

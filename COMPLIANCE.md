@@ -13,7 +13,7 @@ This document maps the compliance controls actually implemented in this repo to 
 | Req 7.2 | Access is assigned based on job classification and least privilege | `PRIVILEGE_ESCALATION_PATH` rule (score 100) flags `iam:PassRole` combined with `iam:Create*`/`iam:Attach*` actions — the classic escalation chain |
 | Req 8.2.6 | Inactive user accounts are removed or disabled within 90 days | `score_credentials()` flags active access keys unused for 90+ days (`CREDENTIALS_UNUSED_90_DAYS`) or never used at all (`CREDENTIALS_NEVER_USED`) — scored separately per IAM user, not per policy |
 | Req 8.4 | Multi-factor authentication is implemented for access to the CDE | `MISSING_MFA_CONDITION` rule flags sensitive actions (`iam:DeleteUser`, `iam:CreateAccessKey`, `s3:DeleteBucket`, etc.) allowed without an `aws:MultiFactorAuthPresent` condition |
-| Req 10.5 | Audit log history is retained and available for analysis | `reporter.py` writes every scan's findings both locally (timestamped JSON) and to the shared P3 S3 data lake, queryable via Athena |
+| Req 10.5 | Audit log history is retained and available for analysis | `reporter.py` writes every scan's findings both locally (timestamped JSON) and to the shared okta-aws-siem-stage2 S3 data lake, queryable via Athena |
 | Req 10.8 | Failures of critical security control systems are detected and alerted | `publish_critical_alerts()` fires an SNS notification for every finding scoring ≥100 (CRITICAL), including the AI-generated summary and attack scenario |
 
 ---
