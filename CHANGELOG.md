@@ -37,7 +37,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 - `IAMAuditorAIPolicy` — least-privilege IAM policy for all required AWS API calls; v2 with real guardrail ARN
 - Glue table (`iam_audit_logs`) — registered in shared okta-aws-siem-stage2 `okta_siem_db` via Terraform append; partition projection on `source`, `year`, `month`, `day`
 - Cross-project Athena queries — brute-force correlation query joining `okta_siem_logs` + `iam_audit_logs`; unified timeline query
-- QuickSight IAM Security Posture dashboard — Athena dataset `IAM-Audit-Athena`; published and shared with `DENYLIST_ENTRY_27`; daily SPICE refresh at 08:00 UTC
+- QuickSight IAM Security Posture dashboard — Athena dataset `IAM-Audit-Athena`; published and shared with `<iam-admin-user>`; daily SPICE refresh at 08:00 UTC
 - `.env.example` — safe configuration template with all required keys
 - `requirements.txt` — pinned Python dependencies
 - `README.md`, `CHANGELOG.md`, `LICENSE.md`, `SECURITY.md`, `CONTRIBUTING.md`
