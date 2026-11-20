@@ -10,7 +10,7 @@
 
 Overpermissive IAM policies are a common path to privilege escalation in cloud environments, and they're hard to review by hand at scale. iam-auditor-ai automates that review: a paginated scanner reads the customer-managed IAM policies in my lab AWS account, a weighted rule engine scores each one CRITICAL, HIGH, or MEDIUM, and Amazon Bedrock explains the risk and suggests a fix. CRITICAL findings trigger an SNS alert.
 
-Findings ship to the shared okta-aws-siem-stage2 data lake, where Athena can correlate them across projects, including a join against MIG (Multicloud Identity Governance), a peer project in the same ITDR Wave. The pipeline is instrumented with Prometheus and Grafana, routes alerts to an Alertmanager shared with MIG, and runs unattended every six hours from a systemd timer.
+Findings ship to the shared okta-aws-siem-stage2 data lake, where Athena can correlate them across projects, including a join against MIG (Multicloud Identity Governance), a peer project in the same ITDR Wave. The join with MIG has fired no row yet (see Known Limitations). The pipeline is instrumented with Prometheus and Grafana, routes alerts to an Alertmanager shared with MIG, and runs unattended every six hours from a systemd timer.
 
 **Key capabilities:**
 - **AI-enriched risk analysis** — Bedrock (Claude Sonnet 4.6) returns structured JSON (`ai_summary`, `ai_attack`, `ai_remediation`, `ai_compliance` internally; exposed as `AI_Summary`/`AI_Attack`/`AI_Remediation`/`AI_Compliance` via the dashboard API) per finding
@@ -34,9 +34,9 @@ Findings ship to the shared okta-aws-siem-stage2 data lake, where Athena can cor
 - Stale credentials (`CREDENTIALS_UNUSED_90_DAYS`, `CREDENTIALS_NEVER_USED`) as persistent attack surface
 - Missing MFA conditions on sensitive IAM statements enabling unauthenticated privilege use
 
-**Detection boundary:** iam-auditor-ai detects policy-level risk in customer-managed IAM policies at scan time (every 6 hours). It generates remediation documents but does not apply them; applying one is a manual step. Real-time detection of IAM API calls is handled by okta-aws-siem-stage2 CloudTrail Insights.
+**Detection boundary:** iam-auditor-ai detects policy-level risk in customer-managed IAM policies at scan time (every 6 hours). It generates remediation documents but does not apply them; applying one is a manual step. Real-time detection of IAM API calls isn't part of this repo. okta-aws-siem-stage2 records API-rate anomalies with CloudTrail Insights; its README says what that does and doesn't cover.
 
-**Out of scope:** AWS managed policy auditing, SCPs, resource-based policies, and real-time IAM API monitoring (okta-aws-siem-stage2). Cross-account IAM posture is a production delta item.
+**Out of scope:** AWS managed policy auditing, SCPs, resource-based policies, and real-time IAM API monitoring (not built here; see okta-aws-siem-stage2 for CloudTrail Insights). Cross-account IAM posture is a production delta item.
 
 ---
 
@@ -150,7 +150,7 @@ Compliance controls: PCI DSS v4.0 Req 7.1 · Req 7.2 · Req 8.4 · Req 10.5 · R
 - **Reporter** (`reporter/reporter.py`) — writes timestamped JSON to `logs/`; ships to S3 under `source=iam-auditor/year=YYYY/month=MM/day=DD/`; publishes SNS alerts for all CRITICAL findings.
 - **Flask Dashboard** (`dashboard/app.py`) — async REST API; `/api/scan` (POST) launches background thread; `/api/scan/status/<job_id>` (GET) polls progress; `/api/history` (GET) returns scan history. Browser UI polls every 3 seconds.
 - **Scheduled Runner** (`scheduler/cron_runner.py`) — headless pipeline entry point; no Flask dependency; runs every 6 hours from a systemd user timer; safe for concurrent execution via SQLite job locking.
-- **Bedrock Guardrail** — `IAMAuditorGuardrail` (PII blocking); applied via `bedrock:GuardrailIdentifier` IAM condition key; shared with grc-compliance-monitor.
+- **Bedrock Guardrail** — `IAMAuditorGuardrail` (PII blocking); applied via `bedrock:GuardrailIdentifier` IAM condition key, and `bedrock_explainer.py` also passes it on the `invoke_model` call when `GUARDRAIL_ID` is set; shared with grc-compliance-monitor.
 - **Metrics** (`metrics/metrics.py`) — Prometheus counters/gauges/histograms wrapping `cron_runner.py`'s outcomes, pushed best-effort to a Pushgateway; a metrics-layer outage can never fail the scan pipeline it's describing.
 
 ---
